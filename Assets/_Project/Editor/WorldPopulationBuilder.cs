@@ -114,6 +114,7 @@ namespace MementoMori.EditorTools
             GameObject barrel = CreateDecorativeProp(root, "Prop_MossyBarrel_Forest", "Props_Traps/MossyBarrel_01.png", new Vector3(-16f, 2f, 0f), 2);
             SnapToFloorBelow(barrel);
 
+            UpgradeToxicMistVisuals();
             WireSceneArtAndParallax(
                 root,
                 useVariantGround: false,
@@ -125,7 +126,6 @@ namespace MementoMori.EditorTools
             RepairMisplacedOpenDoor("SealedDoor_Forest_SubExit", pos => pos.x < 100f, new Vector3(189f, -0.6f, 0f));
 
             SnapAllExpansionGroundedObjects(root);
-            UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -164,6 +164,7 @@ namespace MementoMori.EditorTools
             GameObject chestC = CreateDecorativeProp(root, "Prop_IronChest_Caverns", "Props_Traps/IronChest_01.png", new Vector3(53f, 3f, 0f), 2);
             SnapToFloorBelow(chestC);
 
+            UpgradeToxicMistVisuals();
             WireSceneArtAndParallax(
                 root,
                 useVariantGround: true,
@@ -172,10 +173,7 @@ namespace MementoMori.EditorTools
                 "Backgrounds/LamentCavernsBg_03.png",
                 "Backgrounds/LamentCavernsBg_04.png");
 
-            RepairMisplacedOpenDoor("SealedDoor_Forest_SubExit", pos => pos.x < 100f, new Vector3(189f, -0.6f, 0f));
-
             SnapAllExpansionGroundedObjects(root);
-            UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -216,6 +214,7 @@ namespace MementoMori.EditorTools
             RepairMisplacedOpenDoor("SealedDoor_Tower_Gate1", pos => pos.y < 76.5f, new Vector3(5.5f, 77.5f, 0f));
             RepairMisplacedOpenDoor("SealedDoor_Tower_Gate2", pos => pos.y < 98.5f, new Vector3(-8.5f, 99.0f, 0f));
 
+            UpgradeToxicMistVisuals();
             WireSceneArtAndParallax(
                 root,
                 useVariantGround: true,
@@ -224,10 +223,7 @@ namespace MementoMori.EditorTools
                 "Backgrounds/JudgmentTowerBg_03.png",
                 "Backgrounds/JudgmentTowerBg_04.png");
 
-            RepairMisplacedOpenDoor("SealedDoor_Forest_SubExit", pos => pos.x < 100f, new Vector3(189f, -0.6f, 0f));
-
             SnapAllExpansionGroundedObjects(root);
-            UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -616,14 +612,36 @@ namespace MementoMori.EditorTools
             Sprite subsoilTile = LoadArtSprite("Tiles_Platforms/ObsidianWall_01.png");
             if (subsoilTile != null)
             {
+                ToxicMist[] sceneMists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
                 foreach (SpriteRenderer floorSr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
                 {
                     if (floorSr == null || !floorSr.gameObject.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase)) continue;
                     Bounds fb = floorSr.bounds;
                     if (fb.size.x < 1f) continue;
+
+                    float fillDepth = 14f;
+                    foreach (ToxicMist mist in sceneMists)
+                    {
+                        if (mist == null) continue;
+                        SpriteRenderer msr = mist.GetComponent<SpriteRenderer>();
+                        if (msr == null) continue;
+                        Vector2 mCenter = mist.transform.position;
+                        Vector2 mHalf = msr.size * 0.5f;
+                        float mMinX = mCenter.x - mHalf.x;
+                        float mMaxX = mCenter.x + mHalf.x;
+                        float mMaxY = mCenter.y + mHalf.y;
+
+                        bool sameXSpan = fb.min.x < mMaxX && fb.max.x > mMinX;
+                        if (sameXSpan && mMaxY < fb.min.y)
+                        {
+                            float gapToAcid = fb.min.y - mMaxY;
+                            fillDepth = Mathf.Min(fillDepth, Mathf.Max(0f, gapToAcid - 0.25f));
+                        }
+                    }
+                    if (fillDepth < 0.2f) continue;
+
                     GameObject subGo = new GameObject($"Subsoil_{floorSr.gameObject.name}");
                     subGo.transform.SetParent(root, false);
-                    const float fillDepth = 14f;
                     subGo.transform.position = new Vector3(fb.center.x, fb.min.y - fillDepth * 0.5f + 0.05f, 0f);
                     SpriteRenderer subSr = subGo.AddComponent<SpriteRenderer>();
                     subSr.sprite = subsoilTile;

@@ -242,17 +242,19 @@ namespace MementoMori.Combat
             if (chosen == null) return;
 
             GameObject slashGo = new GameObject("ScytheSlash_Visual");
-            slashGo.transform.position = origin;
-            slashGo.transform.localScale = new Vector3(facing, 1f, 1f);
+            slashGo.transform.position = new Vector3(origin.x, origin.y, 0f);
+            slashGo.transform.localScale = new Vector3(facing * 1.4f, 1.4f, 1f);
             slashGo.transform.rotation = Quaternion.Euler(0f, 0f, facing * 28f);
             SpriteRenderer sr = slashGo.AddComponent<SpriteRenderer>();
             sr.sprite = chosen;
+            sr.color = Color.white;
+            sr.sortingLayerName = "Default";
             sr.sortingOrder = 6;
             LastScytheVisualSpawned = slashGo;
             if (Application.isPlaying)
             {
-                StartCoroutine(AnimateScytheArcRoutine(slashGo.transform, facing, 0.16f));
-                Destroy(slashGo, 0.16f);
+                StartCoroutine(AnimateScytheArcRoutine(slashGo.transform, facing, 0.20f));
+                Destroy(slashGo, 0.20f);
             }
         }
 
