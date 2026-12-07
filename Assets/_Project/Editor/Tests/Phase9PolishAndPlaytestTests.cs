@@ -1144,6 +1144,138 @@ namespace MementoMori.Testing
                 Debug.Log($"[BosqueArtAudit] {pb.name}: sprite={sr.sprite.name}, bounds.size={sr.bounds.size}, bounds.min.y={sr.bounds.min.y:F3}, sortingOrder={sr.sortingOrder}");
             }
         }
+
+        [Test]
+        public void BosqueScene_NoInvisibleBlockingWall_OnIntroWalkableRoute()
+        {
+            EditorSceneManager.OpenScene(WorldPopulationBuilder.SceneForest, OpenSceneMode.Single);
+
+            SealedDoor subExit = GameObject.Find("SealedDoor_Forest_SubExit")?.GetComponent<SealedDoor>();
+            Assert.IsNotNull(subExit, "SealedDoor_Forest_SubExit missing in Bosque.");
+            Assert.Greater(subExit.transform.position.x, 150f, $"SealedDoor_Forest_SubExit must not block intro route (pos={subExit.transform.position}).");
+
+            Collider2D[] allCols = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Exclude);
+            foreach (Collider2D col in allCols)
+            {
+                if (col == null || col.isTrigger) continue;
+                if (col.GetComponent<PlayerController2D>() != null || col.GetComponent<EnemyBase>() != null) continue;
+
+                // Intro floor spans roughly x = -20..11; no vertical solid blocker should stand on it
+                Vector3 p = col.transform.position;
+                if (p.x >= -20f && p.x <= 11f && p.y >= -0.4f && p.y <= 3.0f && col.bounds.size.y > 0.8f)
+                {
+                    Assert.Fail($"Unexpected solid blocking collider on intro walkable route: {col.gameObject.name} at {p}, size={col.bounds.size}");
+                }
+            }
+        }
+
+        [Test]
+        public void DialogueUIController_SinglePanel_ShowsRealChoicesAndContinueHint()
+        {
+            GameObject root = new GameObject("TestUnifiedDialogue");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                var tree = new MementoMori.Narrative.DialogueTree();
+                tree.AddNode(new MementoMori.Narrative.DialogueNode
+                {
+                    NodeId = "root",
+                    Speaker = "El Guardián",
+                    Line = "Bienvenido al claro.",
+                    Choices =
+                    {
+                        new MementoMori.Narrative.DialogueChoice { Text = "Preguntar por las runas", NextNodeId = "leaf" },
+                        new MementoMori.Narrative.DialogueChoice { Text = "Despedirse", NextNodeId = null }
+                    }
+                });
+                tree.AddNode(new MementoMori.Narrative.DialogueNode
+                {
+                    NodeId = "leaf",
+                    Speaker = "El Guardián",
+                    Line = "Las runas responden al Orbe de Luz."
+                });
+
+                Assert.IsTrue(dialogue.StartDialogue(tree, new ProgressionState()));
+                Assert.IsTrue(DialogueUIController.IsAnyDialogueOpen);
+
+                Text btn1Text = builder.DialoguePanelRoot.transform.Find("Btn_Choice1").GetComponentInChildren<Text>(true);
+                Text btn2Text = builder.DialoguePanelRoot.transform.Find("Btn_Choice2").GetComponentInChildren<Text>(true);
+                GameObject btn3Go = builder.DialoguePanelRoot.transform.Find("Btn_Choice3").gameObject;
+                GameObject continueHintGo = builder.DialoguePanelRoot.transform.Find("ContinueHint").gameObject;
+
+                Assert.IsTrue(btn1Text.text.Contains("Preguntar por las runas"));
+                Assert.IsTrue(btn2Text.text.Contains("Despedirse"));
+                Assert.IsFalse(btn1Text.text.Contains("Opción 1"));
+                Assert.IsFalse(btn3Go.activeSelf, "Unused choice button 3 should be hidden.");
+                Assert.IsFalse(continueHintGo.activeSelf, "ContinueHint should be hidden while choices are shown.");
+
+                Assert.IsTrue(dialogue.ChooseOption(0));
+                Assert.IsFalse(builder.DialoguePanelRoot.transform.Find("Btn_Choice1").gameObject.activeSelf);
+                Assert.IsTrue(continueHintGo.activeSelf);
+                Assert.AreEqual("Presiona [F] para continuar", continueHintGo.GetComponent<Text>().text);
+
+                Assert.IsTrue(dialogue.AdvanceOrClose());
+                Assert.IsFalse(dialogue.IsOpen);
+                Assert.IsFalse(DialogueUIController.IsAnyDialogueOpen);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void PlayerCombat_ScytheSlash_SpawnsVisualAndDamagesInRangeEnemy()
+        {
+            GameObject playerGo = new GameObject("TestLumenCombat");
+            GameObject enemyGo = new GameObject("TestLesserShadow");
+            try
+            {
+                playerGo.transform.position = Vector3.zero;
+                playerGo.AddComponent<Rigidbody2D>().gravityScale = 0f;
+                playerGo.AddComponent<BoxCollider2D>();
+                playerGo.AddComponent<PlayerStats>();
+                playerGo.AddComponent<PlayerInputReader>();
+                playerGo.AddComponent<PlayerController2D>();
+                PlayerCombat combat = playerGo.AddComponent<PlayerCombat>();
+                Sprite scytheSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Sprites/Weapons_Projectiles/CrystalScythe_01.png");
+                Assert.IsNotNull(scytheSprite, "CrystalScythe_01.png sprite missing.");
+                combat.ConfigureScytheSprites(new[] { scytheSprite });
+
+                enemyGo.transform.position = new Vector3(1.2f, 0f, 0f);
+                enemyGo.AddComponent<Rigidbody2D>().gravityScale = 0f;
+                enemyGo.AddComponent<BoxCollider2D>().size = new Vector2(1f, 1f);
+                LesserShadow enemy = enemyGo.AddComponent<LesserShadow>();
+                Physics2D.SyncTransforms();
+
+                float hpBefore = enemy.CurrentHealth;
+                bool hit = combat.PerformScytheSlash();
+
+                Assert.IsTrue(hit, "PerformScytheSlash should hit enemy in melee range.");
+                Assert.Less(enemy.CurrentHealth, hpBefore, "Enemy HP must decrease after scythe hit.");
+                Assert.IsNotNull(combat.LastScytheVisualSpawned, "Scythe visual GameObject must spawn on slash.");
+                Assert.IsNotNull(combat.LastScytheVisualSpawned.GetComponent<SpriteRenderer>()?.sprite);
+
+                if (combat.LastScytheVisualSpawned != null)
+                {
+                    Object.DestroyImmediate(combat.LastScytheVisualSpawned);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(enemyGo);
+                Object.DestroyImmediate(playerGo);
+            }
+        }
     }
 }
 #endif

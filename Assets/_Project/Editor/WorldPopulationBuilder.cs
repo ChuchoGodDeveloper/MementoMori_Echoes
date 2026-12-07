@@ -121,6 +121,8 @@ namespace MementoMori.EditorTools
                 "Backgrounds/ForestRuinsBg_03.png",
                 "Backgrounds/ForestRuinsBg_04.png");
 
+            RepairMisplacedOpenDoor("SealedDoor_Forest_SubExit", pos => pos.x < 100f, new Vector3(189f, -0.6f, 0f));
+
             SnapAllExpansionGroundedObjects(root);
             UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
@@ -169,6 +171,8 @@ namespace MementoMori.EditorTools
                 "Backgrounds/LamentCavernsBg_03.png",
                 "Backgrounds/LamentCavernsBg_04.png");
 
+            RepairMisplacedOpenDoor("SealedDoor_Forest_SubExit", pos => pos.x < 100f, new Vector3(189f, -0.6f, 0f));
+
             SnapAllExpansionGroundedObjects(root);
             UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
@@ -208,6 +212,9 @@ namespace MementoMori.EditorTools
             GameObject keyT = CreateDecorativeProp(root, "Prop_RunicKey_Tower", "Props_Traps/RunicSkullKey_01.png", new Vector3(7f, 40f, 0f), 3);
             SnapToFloorBelow(keyT);
 
+            RepairMisplacedOpenDoor("SealedDoor_Tower_Gate1", pos => pos.y < 76.5f, new Vector3(5.5f, 77.5f, 0f));
+            RepairMisplacedOpenDoor("SealedDoor_Tower_Gate2", pos => pos.y < 98.5f, new Vector3(-8.5f, 99.0f, 0f));
+
             WireSceneArtAndParallax(
                 root,
                 useVariantGround: true,
@@ -215,6 +222,8 @@ namespace MementoMori.EditorTools
                 "Backgrounds/JudgmentTowerBg_02.png",
                 "Backgrounds/JudgmentTowerBg_03.png",
                 "Backgrounds/JudgmentTowerBg_04.png");
+
+            RepairMisplacedOpenDoor("SealedDoor_Forest_SubExit", pos => pos.x < 100f, new Vector3(189f, -0.6f, 0f));
 
             SnapAllExpansionGroundedObjects(root);
             UpgradeToxicMistVisuals();
@@ -493,7 +502,10 @@ namespace MementoMori.EditorTools
             foreach (SealedDoor door in Object.FindObjectsByType<SealedDoor>(FindObjectsInactive.Include))
             {
                 AssignVariantSprites(door.gameObject, 2, "Props_Traps/SealedDoor_01.png", "Props_Traps/SealedDoor_02.png");
-                SnapToFloorBelow(door.gameObject);
+                if (!door.IsOpen)
+                {
+                    SnapToFloorBelow(door.gameObject);
+                }
             }
 
             foreach (SpikeTrap spike in Object.FindObjectsByType<SpikeTrap>(FindObjectsInactive.Include))
@@ -544,6 +556,15 @@ namespace MementoMori.EditorTools
             sr.sortingLayerName = "Default";
             sr.sortingOrder = sortingOrder;
             return go;
+        }
+
+        private static void RepairMisplacedOpenDoor(string doorName, System.Predicate<Vector3> isMisplaced, Vector3 expectedOpenPos)
+        {
+            GameObject doorGo = GameObject.Find(doorName);
+            if (doorGo != null && isMisplaced(doorGo.transform.position))
+            {
+                doorGo.transform.position = expectedOpenPos;
+            }
         }
 
         private static void SnapAllExpansionGroundedObjects(Transform root)

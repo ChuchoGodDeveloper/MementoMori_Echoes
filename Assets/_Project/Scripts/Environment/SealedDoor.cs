@@ -24,10 +24,11 @@ namespace MementoMori.Environment
 
         public void SetPersistentId(string id) => doorId = id ?? string.Empty;
 
+        private bool positionsInitialized = false;
+
         private void Awake()
         {
-            closedPos = transform.position;
-            openPos = closedPos + Vector3.up * openHeight;
+            EnsurePositionsInitialized();
         }
 
         private void Start()
@@ -35,13 +36,25 @@ namespace MementoMori.Environment
             ApplyPersistedState();
         }
 
-        public void ApplyPersistedState()
+        private void EnsurePositionsInitialized()
         {
-            if (openPos == closedPos)
+            if (positionsInitialized) return;
+            positionsInitialized = true;
+            if (isOpen)
+            {
+                openPos = transform.position;
+                closedPos = openPos - Vector3.up * openHeight;
+            }
+            else
             {
                 closedPos = transform.position;
                 openPos = closedPos + Vector3.up * openHeight;
             }
+        }
+
+        public void ApplyPersistedState()
+        {
+            EnsurePositionsInitialized();
             if (GameSaveManager.Instance != null && GameSaveManager.Instance.State.IsDoorOpened(DoorId))
             {
                 isOpen = true;
@@ -56,6 +69,7 @@ namespace MementoMori.Environment
 
         public void OpenDoor()
         {
+            EnsurePositionsInitialized();
             if (isOpen) return;
 
             currentActivations++;
@@ -84,6 +98,7 @@ namespace MementoMori.Environment
 
         public void CloseDoor()
         {
+            EnsurePositionsInitialized();
             if (!isOpen) return;
             isOpen = false;
             currentActivations = 0;

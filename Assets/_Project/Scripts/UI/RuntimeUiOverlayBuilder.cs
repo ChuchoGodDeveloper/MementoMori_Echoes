@@ -254,6 +254,12 @@ namespace MementoMori.UI
                 if (Input.GetKeyDown(KeyCode.Alpha1)) dialogueController.ChooseOption(0);
                 else if (Input.GetKeyDown(KeyCode.Alpha2)) dialogueController.ChooseOption(1);
                 else if (Input.GetKeyDown(KeyCode.Alpha3)) dialogueController.ChooseOption(2);
+                else if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) dialogueController.MoveSelection(-1);
+                else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) dialogueController.MoveSelection(1);
+                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Space))
+                {
+                    dialogueController.ConfirmSelection();
+                }
             }
 
             if (IsCompactHudMode && HudPanelRoot != null)
@@ -420,15 +426,17 @@ namespace MementoMori.UI
 
         private void BuildDialogueOverlay(RectTransform parent)
         {
-            DialoguePanelRoot = CreatePanel(parent, "Dialogue_Panel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(880f, 230f), PanelBgColor, PurpleAccent);
+            Color dialogueBg = new Color(0.05f, 0.05f, 0.08f, 0.90f);
+            DialoguePanelRoot = CreatePanel(parent, "Dialogue_Panel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(880f, 224f), dialogueBg, PurpleAccent);
             RectTransform rect = DialoguePanelRoot.GetComponent<RectTransform>();
 
             Text speakerText = CreateText(rect, "SpeakerText", "El Guardián", new Vector2(24f, -14f), new Vector2(832f, 28f), 18, TextAnchor.MiddleLeft);
+            speakerText.color = GoldAccent;
             Text lineText = CreateText(rect, "LineText", "", new Vector2(24f, -48f), new Vector2(832f, 108f), 16, TextAnchor.UpperLeft);
 
-            CreateButton(rect, "Btn_Choice1", "[1] Opción 1", new Vector2(24f, -172f), new Vector2(260f, 38f), BlueAccent, () => dialogueController?.ChooseOption(0));
-            CreateButton(rect, "Btn_Choice2", "[2] Opción 2", new Vector2(308f, -172f), new Vector2(260f, 38f), PurpleAccent, () => dialogueController?.ChooseOption(1));
-            CreateButton(rect, "Btn_Choice3", "[3] Cerrar", new Vector2(592f, -172f), new Vector2(260f, 38f), CrimsonAccent, () =>
+            Button btn1 = CreateButton(rect, "Btn_Choice1", "", new Vector2(24f, -170f), new Vector2(260f, 38f), BlueAccent, () => dialogueController?.ChooseOption(0));
+            Button btn2 = CreateButton(rect, "Btn_Choice2", "", new Vector2(308f, -170f), new Vector2(260f, 38f), PurpleAccent, () => dialogueController?.ChooseOption(1));
+            Button btn3 = CreateButton(rect, "Btn_Choice3", "", new Vector2(592f, -170f), new Vector2(260f, 38f), CrimsonAccent, () =>
             {
                 if (dialogueController != null && dialogueController.AvailableChoices.Count >= 3)
                     dialogueController.ChooseOption(2);
@@ -436,7 +444,19 @@ namespace MementoMori.UI
                     dialogueController?.CloseDialogue();
             });
 
+            Text continueHint = CreateText(rect, "ContinueHint", "Presiona [F] para continuar", new Vector2(24f, -172f), new Vector2(832f, 32f), 14, TextAnchor.MiddleRight);
+            continueHint.color = GoldAccent;
+
             dialogueController?.BindRuntimeViews(DialoguePanelRoot, speakerText, lineText);
+            dialogueController?.BindChoiceViews(
+                new[] { btn1, btn2, btn3 },
+                new[]
+                {
+                    btn1.GetComponentInChildren<Text>(),
+                    btn2.GetComponentInChildren<Text>(),
+                    btn3.GetComponentInChildren<Text>()
+                },
+                continueHint);
         }
 
         private void BuildPauseOverlay(RectTransform parent)

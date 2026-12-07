@@ -157,8 +157,9 @@ namespace MementoMori.Player
         {
             EnsureComponents();
 
-            if ((stats != null && (stats.IsDead || stats.IsChannelingHeal)) || IsStaggered)
+            if ((stats != null && (stats.IsDead || stats.IsChannelingHeal)) || IsStaggered || MementoMori.UI.DialogueUIController.IsAnyDialogueOpen)
             {
+                horizontalInput = 0f;
                 if (rb != null) rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
                 return;
             }

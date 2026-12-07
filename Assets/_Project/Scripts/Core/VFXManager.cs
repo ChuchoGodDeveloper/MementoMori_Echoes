@@ -130,14 +130,14 @@ namespace MementoMori.Core
 
         private void SpawnImpactSpriteFlash(Vector3 pos, float duration, float scale)
         {
-            if (!Application.isPlaying || impactBurstSprite == null) return;
+            if (impactBurstSprite == null) return;
             GameObject flash = new GameObject("VFX_ImpactSprite");
             flash.transform.position = pos;
             flash.transform.localScale = Vector3.one * scale;
             SpriteRenderer sr = flash.AddComponent<SpriteRenderer>();
             sr.sprite = impactBurstSprite;
             sr.sortingOrder = 6;
-            Destroy(flash, duration);
+            if (Application.isPlaying) Destroy(flash, duration);
         }
 
         public void SpawnDashAfterimage(Vector3 pos)

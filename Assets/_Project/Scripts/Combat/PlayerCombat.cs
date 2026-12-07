@@ -80,6 +80,7 @@ namespace MementoMori.Combat
         public float PostureDamageMultiplier => postureDamageMultiplier;
         public bool HasPiercingOrb => hasPiercingOrb;
         public float OrbDamageMultiplier => orbDamageMultiplier;
+        public GameObject LastScytheVisualSpawned { get; private set; }
 
         public void ApplyEchoModifiers(
             float bonusScytheManaGain,
@@ -133,7 +134,9 @@ namespace MementoMori.Combat
         {
             EnsureComponents();
 
-            if ((stats != null && (stats.IsDead || stats.IsChannelingHeal)) || (controller != null && controller.IsStaggered)) return;
+            if ((stats != null && (stats.IsDead || stats.IsChannelingHeal))
+                || (controller != null && controller.IsStaggered)
+                || MementoMori.UI.DialogueUIController.IsAnyDialogueOpen) return;
 
             // Actualizar ventana de Parry y Riposte
             if (parryRiposteTimer > 0f)
@@ -220,7 +223,7 @@ namespace MementoMori.Combat
 
         private void SpawnScytheSpriteArc(Vector2 origin, int facing)
         {
-            if (!Application.isPlaying || scytheSlashSprites == null || scytheSlashSprites.Length == 0) return;
+            if (scytheSlashSprites == null || scytheSlashSprites.Length == 0) return;
             Sprite chosen = scytheSlashSprites[comboStep % scytheSlashSprites.Length];
             if (chosen == null) return;
 
@@ -230,7 +233,11 @@ namespace MementoMori.Combat
             SpriteRenderer sr = slashGo.AddComponent<SpriteRenderer>();
             sr.sprite = chosen;
             sr.sortingOrder = 6;
-            Destroy(slashGo, 0.14f);
+            LastScytheVisualSpawned = slashGo;
+            if (Application.isPlaying)
+            {
+                Destroy(slashGo, 0.16f);
+            }
         }
 
         public void TriggerParry()
@@ -346,6 +353,7 @@ namespace MementoMori.Combat
                 {
                     Vector2 hitDir = (col.transform.position - transform.position).normalized;
                     target.TakeDamage(scytheDamage * damageMultiplier, hitDir);
+                    VFXManager.Instance?.SpawnHitSparks(col.transform.position);
                     hitAnyTarget = true;
                 }
 

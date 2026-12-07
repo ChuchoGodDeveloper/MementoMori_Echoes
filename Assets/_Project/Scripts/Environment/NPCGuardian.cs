@@ -35,32 +35,69 @@ namespace MementoMori.Environment
             playerInRange = inRange;
         }
 
+        private DialogueUIController boundDialogueUi;
+
         public void TriggerDialogueInput()
         {
-            DialogueUIController ui = FindAnyObjectByType<DialogueUIController>();
-            if (ui != null && !isTalking && !ui.IsOpen)
+            DialogueUIController ui = boundDialogueUi != null ? boundDialogueUi : FindAnyObjectByType<DialogueUIController>();
+            if (ui != null && ui != boundDialogueUi)
             {
-                ProgressionState state = GameSaveManager.Instance != null ? GameSaveManager.Instance.State : null;
-                ui.StartDialogue(GuardianDialogueFactory.CreateGuardianTree(), state);
+                boundDialogueUi = ui;
+                boundDialogueUi.OnDialogueClosed -= HandleUiDialogueClosed;
+                boundDialogueUi.OnDialogueClosed += HandleUiDialogueClosed;
             }
 
             if (!isTalking)
             {
+                if (ui != null && !ui.IsOpen)
+                {
+                    ProgressionState state = GameSaveManager.Instance != null ? GameSaveManager.Instance.State : null;
+                    ui.StartDialogue(GuardianDialogueFactory.CreateGuardianTree(), state);
+                }
                 isTalking = true;
                 currentDialogueIndex = 0;
             }
             else
             {
-                currentDialogueIndex++;
-                if (currentDialogueIndex >= dialogueLines.Length)
+                if (ui != null && ui.IsOpen && ui.IsTyping)
                 {
+                    ui.RevealAll();
+                }
+                else if (ui != null && ui.IsOpen && ui.AvailableChoices.Count == 0)
+                {
+                    ui.CloseDialogue();
                     isTalking = false;
                     currentDialogueIndex = 0;
-                    if (ui != null && ui.IsOpen) ui.CloseDialogue();
+                }
+                else
+                {
+                    currentDialogueIndex++;
+                    if (currentDialogueIndex >= dialogueLines.Length)
+                    {
+                        isTalking = false;
+                        currentDialogueIndex = 0;
+                        if (ui != null && ui.IsOpen) ui.CloseDialogue();
+                    }
                 }
             }
             Animator anim = GetComponentInChildren<Animator>();
             if (anim != null) anim.SetBool("IsTalking", isTalking);
+        }
+
+        private void HandleUiDialogueClosed()
+        {
+            isTalking = false;
+            currentDialogueIndex = 0;
+            Animator anim = GetComponentInChildren<Animator>();
+            if (anim != null) anim.SetBool("IsTalking", false);
+        }
+
+        private void OnDestroy()
+        {
+            if (boundDialogueUi != null)
+            {
+                boundDialogueUi.OnDialogueClosed -= HandleUiDialogueClosed;
+            }
         }
 
         private void OnTriggerEnter2D(Collider2D collision)
@@ -96,7 +133,8 @@ namespace MementoMori.Environment
 
         private void Update()
         {
-            if (playerInRange && (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)))
+            if (playerInRange && !isTalking && !DialogueUIController.IsAnyDialogueOpen
+                && (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)))
             {
                 TriggerDialogueInput();
             }
@@ -104,72 +142,24 @@ namespace MementoMori.Environment
 
         private void OnGUI()
         {
-            if (!playerInRange) return;
+            if (!playerInRange || isTalking || DialogueUIController.IsAnyDialogueOpen) return;
 
-            if (!isTalking)
+            // Indicador flotante sobre el Guardián
+            GUIStyle promptStyle = new GUIStyle(GUI.skin.box)
             {
-                // Indicador flotante sobre el Guardián
-                GUIStyle promptStyle = new GUIStyle(GUI.skin.box)
-                {
-                    fontSize = 13,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                promptStyle.normal.textColor = new Color(0.95f, 0.85f, 0.3f);
+                fontSize = 13,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            promptStyle.normal.textColor = new Color(0.95f, 0.85f, 0.3f);
 
-                Vector3 screenPos = Camera.main != null ? Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.8f) : new Vector3(Screen.width / 2, Screen.height / 2, 0);
-                if (screenPos.z > 0)
-                {
-                    float width = 230f;
-                    float height = 30f;
-                    Rect rect = new Rect(screenPos.x - width / 2, Screen.height - screenPos.y - height / 2, width, height);
-                    GUI.Box(rect, "[F] Hablar con El Guardián", promptStyle);
-                }
-            }
-            else
+            Vector3 screenPos = Camera.main != null ? Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.8f) : new Vector3(Screen.width / 2, Screen.height / 2, 0);
+            if (screenPos.z > 0)
             {
-                // Caja de diálogo gótica en la parte inferior de la pantalla
-                float boxWidth = Mathf.Min(700f, Screen.width - 40f);
-                float boxHeight = 135f;
-                Rect boxRect = new Rect((Screen.width - boxWidth) / 2, Screen.height - boxHeight - 25f, boxWidth, boxHeight);
-
-                GUI.color = new Color(0.08f, 0.1f, 0.14f, 0.95f);
-                GUI.Box(boxRect, "");
-                GUI.color = Color.white;
-
-                GUILayout.BeginArea(new Rect(boxRect.x + 20, boxRect.y + 12, boxRect.width - 40, boxRect.height - 24));
-
-                GUIStyle nameStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 16,
-                    fontStyle = FontStyle.Bold
-                };
-                nameStyle.normal.textColor = new Color(0.95f, 0.8f, 0.2f);
-                GUILayout.Label($"— {npcName} —", nameStyle);
-
-                GUILayout.Space(6);
-
-                GUIStyle textStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 13,
-                    wordWrap = true
-                };
-                textStyle.normal.textColor = new Color(0.9f, 0.92f, 0.96f);
-                GUILayout.Label(dialogueLines[currentDialogueIndex], textStyle);
-
-                GUILayout.FlexibleSpace();
-
-                GUIStyle continueStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 11,
-                    alignment = TextAnchor.MiddleRight,
-                    fontStyle = FontStyle.Italic
-                };
-                continueStyle.normal.textColor = new Color(0.6f, 0.65f, 0.75f);
-                string contText = (currentDialogueIndex < dialogueLines.Length - 1) ? "Presiona [F] para continuar ▸" : "Presiona [F] para cerrar ✖";
-                GUILayout.Label(contText, continueStyle);
-
-                GUILayout.EndArea();
+                float width = 230f;
+                float height = 30f;
+                Rect rect = new Rect(screenPos.x - width / 2, Screen.height - screenPos.y - height / 2, width, height);
+                GUI.Box(rect, "[F] Hablar con El Guardián", promptStyle);
             }
         }
     }

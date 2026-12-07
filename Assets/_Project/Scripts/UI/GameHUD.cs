@@ -175,20 +175,6 @@ namespace MementoMori.UI
                 DrawPauseModal();
             }
 
-            // Barra discreta de controles en la parte inferior
-            if (showControlsHint && !showVictoryModal)
-            {
-                GUIStyle hintStyle = new GUIStyle(GUI.skin.box)
-                {
-                    fontSize = 11,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                hintStyle.normal.textColor = new Color(0.85f, 0.9f, 0.95f);
-
-                string hints = "[A/D] Mover  |  [Espacio] Salto / Doble Salto  |  [Shift] Dash  |  [Q] Guadaña  |  [E] Orbe  |  [R] Parry  |  [F] Hablar  |  [Esc/P] Pausa";
-                float width = Mathf.Min(Screen.width - 24f, 880f);
-                GUI.Box(new Rect((Screen.width - width) / 2f, Screen.height - 34f, width, 26f), hints, hintStyle);
-            }
         }
 
         private void DrawPauseModal()
