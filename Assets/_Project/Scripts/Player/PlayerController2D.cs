@@ -1,7 +1,9 @@
 using System.Collections;
 using UnityEngine;
+using MementoMori.Combat;
 using MementoMori.Core;
 using MementoMori.Environment;
+using MementoMori.Persistence;
 
 namespace MementoMori.Player
 {
@@ -40,28 +42,79 @@ namespace MementoMori.Player
         [SerializeField] private LayerMask groundLayer;
         private bool isGrounded = false;
 
+        [Header("Progresión y Entrada")]
+        [SerializeField] private bool enforceAbilityProgression = true;
+
         private Rigidbody2D rb;
         private Collider2D mainCollider;
         private float horizontalInput;
         private bool isFacingRight = true;
         private float originalGravity = 2.8f;
         private PlayerStats stats;
+        private PlayerInputReader inputReader;
+        private PostureSystem posture;
+        private ProgressionState subscribedProgression;
         private Animator animator;
         private SpriteRenderer spriteRenderer;
         private Vector3 lastSafePosition;
         private bool hasSafePosition = false;
 
         // Propiedades públicas
+        public bool EnforceAbilityProgression { get => enforceAbilityProgression; set => enforceAbilityProgression = value; }
+        public bool IsStaggered => posture != null && posture.IsStaggered;
         public bool IsDashing => isDashing;
         public bool RecentlyDashed => isDashing || Time.time <= lastDashEndTime + 0.18f;
         public bool IsFacingRight => isFacingRight;
         public int FacingDirection => isFacingRight ? 1 : -1;
         public bool IsGrounded => isGrounded;
-        public int ExtraJumpsLeft => extraJumpsLeft;
+        public int ExtraJumpsLeft => IsAbilityUnlocked(AbilityId.DoubleJump) ? extraJumpsLeft : 0;
         public float HorizontalInput => horizontalInput;
         public Vector2 Velocity => rb != null ? rb.linearVelocity : Vector2.zero;
         public bool HasSafePosition => hasSafePosition;
         public Vector3 LastSafePosition => lastSafePosition;
+
+        public bool IsAbilityUnlocked(AbilityId ability)
+        {
+            if (!enforceAbilityProgression || GameSaveManager.Instance == null) return true;
+            return GameSaveManager.Instance.State.HasAbility(ability);
+        }
+
+        private void OnEnable()
+        {
+            SubscribeProgression();
+        }
+
+        private void OnDisable()
+        {
+            UnsubscribeProgression();
+        }
+
+        private void SubscribeProgression()
+        {
+            if (GameSaveManager.Instance == null) return;
+            var state = GameSaveManager.Instance.State;
+            if (subscribedProgression == state) return;
+            UnsubscribeProgression();
+            subscribedProgression = state;
+            subscribedProgression.OnAbilityUnlocked += HandleAbilityUnlocked;
+        }
+
+        private void UnsubscribeProgression()
+        {
+            if (subscribedProgression != null)
+            {
+                subscribedProgression.OnAbilityUnlocked -= HandleAbilityUnlocked;
+                subscribedProgression = null;
+            }
+        }
+
+        private void HandleAbilityUnlocked(AbilityId ability)
+        {
+            if (ability == AbilityId.DoubleJump)
+            {
+                extraJumpsLeft = maxExtraJumps;
+            }
+        }
 
         private void Awake()
         {
@@ -78,22 +131,33 @@ namespace MementoMori.Player
             if (rb == null) rb = GetComponent<Rigidbody2D>();
             if (mainCollider == null) mainCollider = GetComponent<Collider2D>();
             if (stats == null) stats = GetComponent<PlayerStats>();
+            if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
+            if (posture == null) posture = GetComponent<PostureSystem>();
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+
+            SubscribeProgression();
 
             if (rb != null)
             {
                 if (rb.gravityScale > 0.1f) originalGravity = rb.gravityScale;
                 else rb.gravityScale = originalGravity;
             }
-            if (extraJumpsLeft < 0) extraJumpsLeft = maxExtraJumps;
+            if (!IsAbilityUnlocked(AbilityId.DoubleJump))
+            {
+                extraJumpsLeft = 0;
+            }
+            else if (extraJumpsLeft < 0)
+            {
+                extraJumpsLeft = maxExtraJumps;
+            }
         }
 
         private void Update()
         {
             EnsureComponents();
 
-            if (stats != null && stats.IsDead)
+            if ((stats != null && (stats.IsDead || stats.IsChannelingHeal)) || IsStaggered)
             {
                 if (rb != null) rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
                 return;
@@ -101,14 +165,15 @@ namespace MementoMori.Player
 
             if (isDashing) return;
 
-            // Entrada Horizontal
-            float hAxis = 0f;
-            try { hAxis = Input.GetAxisRaw("Horizontal"); } catch { }
-            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) hAxis = 1f;
-            else if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) hAxis = -1f;
-            horizontalInput = hAxis;
+            PlayerInputFrame frame = ReadCurrentInputFrame();
+            horizontalInput = frame.MoveHorizontal;
 
             UpdateGroundStatus();
+
+            if (frame.TacticalHealPressed && stats != null)
+            {
+                stats.TryStartTacticalHeal(isGrounded, isDashing, IsStaggered);
+            }
 
             // Red de seguridad si cae fuera del mapa
             if (transform.position.y < -15f && hasSafePosition)
@@ -128,11 +193,7 @@ namespace MementoMori.Player
             }
 
             // Entrada de Salto
-            bool jumpDown = false;
-            try { jumpDown = Input.GetButtonDown("Jump"); } catch { }
-            jumpDown = jumpDown || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
-
-            if (jumpDown)
+            if (frame.JumpPressed)
             {
                 jumpBufferCounter = jumpBufferTime;
             }
@@ -149,7 +210,7 @@ namespace MementoMori.Player
                     ExecuteJump();
                     jumpBufferCounter = 0f;
                 }
-                else if (extraJumpsLeft > 0)
+                else if (extraJumpsLeft > 0 && IsAbilityUnlocked(AbilityId.DoubleJump))
                 {
                     extraJumpsLeft--;
                     ExecuteJump();
@@ -158,8 +219,7 @@ namespace MementoMori.Player
             }
 
             // Entrada de Dash
-            bool dashDown = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift) || Input.GetKeyDown(KeyCode.K);
-            if (dashDown && canDash)
+            if (frame.DashPressed && canDash && IsAbilityUnlocked(AbilityId.Dash))
             {
                 StartCoroutine(PerformDash());
             }
@@ -173,6 +233,32 @@ namespace MementoMori.Player
             {
                 Flip();
             }
+        }
+
+        private PlayerInputFrame ReadCurrentInputFrame()
+        {
+            if (inputReader != null)
+            {
+                return inputReader.ReadFrame();
+            }
+
+            float axisH = 0f;
+            bool jumpDown = false;
+            bool jumpHeld = false;
+            try { axisH = Input.GetAxisRaw("Horizontal"); } catch (System.ArgumentException) { }
+            try { jumpDown = Input.GetButtonDown("Jump"); } catch (System.ArgumentException) { }
+            try { jumpHeld = Input.GetButton("Jump"); } catch (System.ArgumentException) { }
+
+            return PlayerInputReader.EvaluateProfileKeys(
+                ControlProfile.KeyboardMouse,
+                Input.GetKey,
+                Input.GetKeyDown,
+                Input.GetMouseButtonDown,
+                axisH,
+                0f,
+                jumpDown,
+                jumpHeld,
+                false);
         }
 
         private void FixedUpdate()
@@ -208,9 +294,9 @@ namespace MementoMori.Player
         private void ApplyVariableGravity()
         {
             if (rb == null) return;
-            bool jumpHeld = false;
-            try { jumpHeld = Input.GetButton("Jump"); } catch { }
-            jumpHeld = jumpHeld || Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            bool jumpHeld = inputReader != null
+                ? inputReader.CurrentFrame.JumpHeld
+                : ReadCurrentInputFrame().JumpHeld;
 
             if (rb.linearVelocity.y < -0.1f)
             {
@@ -241,7 +327,7 @@ namespace MementoMori.Player
             {
                 ExecuteJump();
             }
-            else if (extraJumpsLeft > 0)
+            else if (extraJumpsLeft > 0 && IsAbilityUnlocked(AbilityId.DoubleJump))
             {
                 extraJumpsLeft--;
                 ExecuteJump();
@@ -250,7 +336,7 @@ namespace MementoMori.Player
 
         public void ResetDoubleJump()
         {
-            extraJumpsLeft = maxExtraJumps;
+            extraJumpsLeft = IsAbilityUnlocked(AbilityId.DoubleJump) ? maxExtraJumps : 0;
         }
 
         public void PogoBounce(float force = 13f)
@@ -264,9 +350,20 @@ namespace MementoMori.Player
             CameraFollow2D.Instance?.TriggerShake(0.08f, 0.12f);
         }
 
+        private float baseDashCooldown = -1f;
+
+        public float DashCooldown => dashCooldown;
+
+        public void ApplyEchoModifiers(float dashCooldownMultiplier)
+        {
+            if (baseDashCooldown < 0f) baseDashCooldown = dashCooldown;
+            dashCooldown = Mathf.Max(0.05f, baseDashCooldown * Mathf.Clamp(dashCooldownMultiplier, 0.25f, 2f));
+        }
+
         public void TriggerDash()
         {
             EnsureComponents();
+            if (!IsAbilityUnlocked(AbilityId.Dash)) return;
             if (canDash && !isDashing)
             {
                 StartCoroutine(PerformDash());
@@ -373,7 +470,7 @@ namespace MementoMori.Player
             if (isGrounded)
             {
                 coyoteTimeCounter = coyoteTime;
-                extraJumpsLeft = maxExtraJumps;
+                extraJumpsLeft = IsAbilityUnlocked(AbilityId.DoubleJump) ? maxExtraJumps : 0;
 
                 if (!isDashing && groundCol.GetComponent<MovingPlatform>() == null)
                 {
@@ -400,7 +497,7 @@ namespace MementoMori.Player
             {
                 rb.linearVelocity = Vector2.zero;
             }
-            extraJumpsLeft = maxExtraJumps;
+            extraJumpsLeft = IsAbilityUnlocked(AbilityId.DoubleJump) ? maxExtraJumps : 0;
             isDashing = false;
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using MementoMori.Enemies;
+using MementoMori.Persistence;
 
 namespace MementoMori.Environment
 {
@@ -14,6 +15,7 @@ namespace MementoMori.Environment
         }
 
         [Header("Compuertas y Oleadas")]
+        [SerializeField] private string arenaId = string.Empty;
         [SerializeField] private List<SealedDoor> gates = new List<SealedDoor>();
         [SerializeField] private List<WaveData> waves = new List<WaveData>();
 
@@ -23,9 +25,34 @@ namespace MementoMori.Environment
 
         public static AmbushArena ActiveArena { get; private set; }
 
+        public string ArenaId => EnsureArenaId();
         public bool IsActive => isActive;
         public bool IsCompleted => isCompleted;
         public int CurrentWaveIndex => currentWaveIndex;
+
+        public void SetPersistentId(string id) => arenaId = id ?? string.Empty;
+
+        private void Start()
+        {
+            ApplyPersistedState();
+        }
+
+        public void ApplyPersistedState()
+        {
+            if (GameSaveManager.Instance != null && GameSaveManager.Instance.State.IsArenaCleared(ArenaId))
+            {
+                isCompleted = true;
+                isActive = false;
+                foreach (var gate in gates)
+                {
+                    if (gate != null)
+                    {
+                        gate.SetRequiredActivations(1);
+                        gate.OpenDoor();
+                    }
+                }
+            }
+        }
 
         public int RemainingEnemies
         {
@@ -149,6 +176,12 @@ namespace MementoMori.Environment
             isCompleted = true;
             if (ActiveArena == this) ActiveArena = null;
 
+            if (GameSaveManager.Instance != null)
+            {
+                GameSaveManager.Instance.State.MarkArenaCleared(ArenaId);
+                GameSaveManager.Instance.Save();
+            }
+
             foreach (var gate in gates)
             {
                 if (gate != null)
@@ -157,6 +190,16 @@ namespace MementoMori.Environment
                     gate.OpenDoor();
                 }
             }
+        }
+
+        private string EnsureArenaId()
+        {
+            if (!string.IsNullOrWhiteSpace(arenaId)) return arenaId;
+            string sceneName = gameObject.scene.IsValid() && !string.IsNullOrEmpty(gameObject.scene.name)
+                ? gameObject.scene.name
+                : "Runtime";
+            arenaId = $"arena_{sceneName}_{Mathf.RoundToInt(transform.position.x * 10f)}_{Mathf.RoundToInt(transform.position.y * 10f)}";
+            return arenaId;
         }
 
         private static bool IsEnemyAlive(GameObject go)

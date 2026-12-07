@@ -26,8 +26,8 @@ namespace MementoMori.Enemies
         private bool isAttacking = false;
         private bool initialized = false;
 
-        public float FacingDirection => facingDir;
-        public bool IsGuardBroken => guardBrokenTimer > 0f || IsStunned;
+        public new float FacingDirection => facingDir;
+        public override bool IsGuardBroken => guardBrokenTimer > 0f || base.IsGuardBroken;
         public bool IsGuarding => !isDead && !IsGuardBroken && !isAttacking;
 
         protected override void Awake()
@@ -43,6 +43,8 @@ namespace MementoMori.Enemies
             contactDamage = 20f;
             knockbackForce = 2.2f;
             applyVerticalKnockback = false;
+            hasFrontalShield = true;
+            facingDirection = facingDir;
             base.Awake();
             if (rb != null)
             {
@@ -66,6 +68,7 @@ namespace MementoMori.Enemies
         public void SetFacingDirection(float dir)
         {
             facingDir = dir >= 0f ? 1f : -1f;
+            facingDirection = facingDir;
             transform.rotation = facingDir > 0f ? Quaternion.Euler(0f, 0f, 0f) : Quaternion.Euler(0f, 180f, 0f);
         }
 
@@ -165,28 +168,26 @@ namespace MementoMori.Enemies
             isAttacking = false;
         }
 
-        public override void TakeDamage(float amount, Vector2 hitDirection)
+        public override bool TakeHit(DamageContext context)
         {
             EnsureInitialized();
-            if (isDead) return;
-
-            bool isFrontal = Mathf.Abs(hitDirection.x) > 0.05f && (hitDirection.x * facingDir < 0f);
-            if (IsGuarding && isFrontal)
+            if (isDead) return false;
+            facingDirection = facingDir;
+            bool wasGuarding = IsGuarding;
+            bool result = base.TakeHit(context);
+            if (!result && wasGuarding && Application.isPlaying)
             {
-                // Escudo frontal bloquea ataques de frente: obliga a usar Parry (R) o Dash por la espalda
-                if (rb != null)
-                {
-                    rb.linearVelocity = new Vector2(hitDirection.x * 0.8f, rb.linearVelocity.y);
-                }
-                VFXManager.Instance?.SpawnHitSparks(transform.position + new Vector3(facingDir * 0.4f, 0f, 0f));
-                if (Application.isPlaying)
-                {
-                    StartCoroutine(FlashShieldBlockRoutine());
-                }
-                return;
+                StartCoroutine(FlashShieldBlockRoutine());
             }
+            return result;
+        }
 
-            base.TakeDamage(amount, hitDirection);
+        public override void BreakGuard(float duration = -1f)
+        {
+            base.BreakGuard(duration);
+            guardBrokenTimer = Mathf.Max(duration > 0f ? duration : staggerDuration, guardBreakDuration);
+            isTelegraphing = false;
+            isAttacking = false;
         }
 
         private IEnumerator FlashShieldBlockRoutine()

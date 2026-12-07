@@ -26,14 +26,21 @@ namespace MementoMori.Enemies
         protected override void Awake()
         {
             base.Awake();
+            if (statsProfile != null)
+            {
+                patrolSpeed = statsProfile.moveSpeed * 0.55f;
+                chaseSpeed = statsProfile.moveSpeed;
+                detectionRadius = statsProfile.detectionRange;
+                telegraphDuration = statsProfile.telegraphDuration;
+            }
             GameObject player = GameObject.FindGameObjectWithTag("Player");
             if (player != null) playerTransform = player.transform;
         }
 
-        private void Update()
+        protected override void Update()
         {
             base.Update();
-            if (isDead || isTelegraphing || IsStunned) return;
+            if (isDead || isTelegraphing || IsGuardBroken) return;
 
             if (playerTransform == null)
             {
@@ -41,22 +48,28 @@ namespace MementoMori.Enemies
                 if (player != null) playerTransform = player.transform;
             }
 
+            eliteModifier?.TickEliteAffixes(Time.deltaTime, playerTransform);
+
             float distToPlayer = playerTransform != null ? Vector2.Distance(transform.position, playerTransform.position) : 999f;
 
             if (distToPlayer <= detectionRadius)
             {
+                stateMachine.ChangeState(EnemyStateId.Chase);
                 ChaseAndLunge(distToPlayer);
             }
             else
             {
+                stateMachine.ChangeState(EnemyStateId.Patrol);
                 Patrol();
             }
         }
 
         private void Patrol()
         {
+            float speedMult = eliteModifier != null ? eliteModifier.SpeedMultiplier : 1f;
             float direction = isMovingRight ? 1f : -1f;
-            rb.linearVelocity = new Vector2(direction * patrolSpeed, rb.linearVelocity.y);
+            facingDirection = direction;
+            rb.linearVelocity = new Vector2(direction * patrolSpeed * speedMult, rb.linearVelocity.y);
 
             if (leftLimit != null && transform.position.x <= leftLimit.position.x)
             {
@@ -73,6 +86,7 @@ namespace MementoMori.Enemies
         private void ChaseAndLunge(float distToPlayer)
         {
             float dirX = playerTransform.position.x > transform.position.x ? 1f : -1f;
+            facingDirection = dirX;
 
             // Orientación hacia el jugador
             if ((dirX > 0 && !isMovingRight) || (dirX < 0 && isMovingRight))
@@ -81,20 +95,24 @@ namespace MementoMori.Enemies
                 Flip();
             }
 
+            float cdMult = eliteModifier != null ? eliteModifier.CooldownMultiplier : 1f;
+            float speedMult = eliteModifier != null ? eliteModifier.SpeedMultiplier : 1f;
+
             // Telegrafía de 0.35s antes de la embestida táctica
-            if (distToPlayer < 3f && Time.time >= lastLungeTime + lungeCooldown)
+            if (distToPlayer < 3f && Time.time >= lastLungeTime + (lungeCooldown * cdMult))
             {
                 StartCoroutine(TelegraphAndLungeRoutine(dirX));
             }
             else
             {
-                rb.linearVelocity = new Vector2(dirX * chaseSpeed, rb.linearVelocity.y);
+                rb.linearVelocity = new Vector2(dirX * chaseSpeed * speedMult, rb.linearVelocity.y);
             }
         }
 
         private IEnumerator TelegraphAndLungeRoutine(float dirX)
         {
             isTelegraphing = true;
+            stateMachine.ChangeState(EnemyStateId.Telegraph);
             if (animator != null) animator.SetBool("IsTelegraphing", true);
             Color originalColor = spriteRenderer != null ? spriteRenderer.color : Color.white;
             if (spriteRenderer != null)
@@ -113,8 +131,9 @@ namespace MementoMori.Enemies
                 spriteRenderer.color = originalColor;
             }
 
-            if (!isDead)
+            if (!isDead && !IsGuardBroken)
             {
+                stateMachine.ChangeState(EnemyStateId.Attack);
                 if (animator != null) animator.SetBool("IsAttacking", true);
                 lastLungeTime = Time.time;
                 rb.linearVelocity = new Vector2(dirX * lungeForce, 3f);
@@ -123,6 +142,10 @@ namespace MementoMori.Enemies
             }
 
             isTelegraphing = false;
+            if (!isDead && !IsGuardBroken)
+            {
+                stateMachine.ChangeState(EnemyStateId.Recover);
+            }
         }
 
         private void Flip()

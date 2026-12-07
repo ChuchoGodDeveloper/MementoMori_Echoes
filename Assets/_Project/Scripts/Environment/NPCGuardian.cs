@@ -1,4 +1,7 @@
 using UnityEngine;
+using MementoMori.Narrative;
+using MementoMori.Persistence;
+using MementoMori.UI;
 
 namespace MementoMori.Environment
 {
@@ -32,6 +35,13 @@ namespace MementoMori.Environment
 
         public void TriggerDialogueInput()
         {
+            DialogueUIController ui = FindAnyObjectByType<DialogueUIController>();
+            if (ui != null && !isTalking && !ui.IsOpen)
+            {
+                ProgressionState state = GameSaveManager.Instance != null ? GameSaveManager.Instance.State : null;
+                ui.StartDialogue(GuardianDialogueFactory.CreateGuardianTree(), state);
+            }
+
             if (!isTalking)
             {
                 isTalking = true;
@@ -44,6 +54,7 @@ namespace MementoMori.Environment
                 {
                     isTalking = false;
                     currentDialogueIndex = 0;
+                    if (ui != null && ui.IsOpen) ui.CloseDialogue();
                 }
             }
             Animator anim = GetComponentInChildren<Animator>();

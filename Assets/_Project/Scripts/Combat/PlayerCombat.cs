@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 using MementoMori.Player;
 using MementoMori.Environment;
 using MementoMori.Core;
+using MementoMori.Persistence;
 
 namespace MementoMori.Combat
 {
@@ -38,18 +40,66 @@ namespace MementoMori.Combat
         private float lastParryTime = -10f;
         private float parryRiposteTimer = 0f;
 
+        [Header("Desgarro de Memoria (AbilityId.MemoryRend)")]
+        [SerializeField] private float memoryRendManaCost = 35f;
+        [SerializeField] private float memoryRendCooldown = 1.2f;
+        [SerializeField] private float memoryRendDamage = 45f;
+        [SerializeField] private float memoryRendRange = 2.6f;
+        [SerializeField] private float memoryRendPostureDamage = 40f;
+        private float lastMemoryRendTime = -10f;
+
+        [Header("Progresión")]
+        [SerializeField] private bool enforceAbilityProgression = true;
+
         private PlayerController2D controller;
         private PlayerStats stats;
+        private PlayerInputReader inputReader;
         private SpriteRenderer spriteRenderer;
         private bool isHitstopActive = false;
+        private float baseManaGainOnHit = -1f;
+        private float bonusRiposteMultiplier = 0f;
+        private float postureDamageMultiplier = 1f;
+        private bool hasPiercingOrb = false;
+        private float orbDamageMultiplier = 1f;
 
+        public event Action OnMemoryRendExecuted;
+
+        public bool EnforceAbilityProgression { get => enforceAbilityProgression; set => enforceAbilityProgression = value; }
         public float ScytheDamage => scytheDamage;
+        public float ManaGainOnHit => manaGainOnHit;
+        public float BonusRiposteMultiplier => bonusRiposteMultiplier;
+        public float PostureDamageMultiplier => postureDamageMultiplier;
+        public bool HasPiercingOrb => hasPiercingOrb;
+        public float OrbDamageMultiplier => orbDamageMultiplier;
+
+        public void ApplyEchoModifiers(
+            float bonusScytheManaGain,
+            float extraRiposteMultiplier,
+            float postureMultiplier,
+            bool piercingOrb,
+            float orbDmgMultiplier)
+        {
+            if (baseManaGainOnHit < 0f) baseManaGainOnHit = manaGainOnHit;
+            manaGainOnHit = Mathf.Max(0f, baseManaGainOnHit + bonusScytheManaGain);
+            bonusRiposteMultiplier = Mathf.Max(0f, extraRiposteMultiplier);
+            postureDamageMultiplier = Mathf.Max(0.1f, postureMultiplier);
+            hasPiercingOrb = piercingOrb;
+            orbDamageMultiplier = Mathf.Max(0.1f, orbDmgMultiplier);
+        }
         public float OrbManaCost => orbManaCost;
+        public float MemoryRendManaCost => memoryRendManaCost;
+        public float MemoryRendCooldown => memoryRendCooldown;
         public int ComboStep => comboStep;
         public bool IsHitstopActive => isHitstopActive;
         public bool IsParrying => parryTimer > 0f;
         public bool HasParryRiposte => parryRiposteTimer > 0f;
         public float ScytheCooldown => scytheCooldown;
+
+        public bool IsAbilityUnlocked(AbilityId ability)
+        {
+            if (!enforceAbilityProgression || GameSaveManager.Instance == null) return true;
+            return GameSaveManager.Instance.State.HasAbility(ability);
+        }
 
         private void Awake()
         {
@@ -65,6 +115,7 @@ namespace MementoMori.Combat
         {
             if (controller == null) controller = GetComponent<PlayerController2D>();
             if (stats == null) stats = GetComponent<PlayerStats>();
+            if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
             if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();
             if (stats != null) stats.InitStats();
         }
@@ -73,7 +124,7 @@ namespace MementoMori.Combat
         {
             EnsureComponents();
 
-            if (stats != null && stats.IsDead) return;
+            if ((stats != null && (stats.IsDead || stats.IsChannelingHeal)) || (controller != null && controller.IsStaggered)) return;
 
             // Actualizar ventana de Parry y Riposte
             if (parryRiposteTimer > 0f)
@@ -95,15 +146,17 @@ namespace MementoMori.Combat
                 comboStep = 0;
             }
 
-            // Input de Parry: R (puede cancelar ataque o dash)
-            if (Input.GetKeyDown(KeyCode.R) && Time.time >= lastParryTime + parryCooldown)
+            PlayerInputFrame frame = ReadCurrentInputFrame();
+
+            // Input de Parry (puede cancelar ataque o dash)
+            if (frame.ParryPressed && Time.time >= lastParryTime + parryCooldown && IsAbilityUnlocked(AbilityId.Parry))
             {
                 if (controller != null && controller.IsDashing) controller.EndDashEarly();
                 TriggerParry();
             }
 
-            // Input buffering para combo fluido de 3 cortes o Dash-Strike (Q o Clic Izquierdo)
-            if (Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(0))
+            // Input buffering para combo fluido de 3 cortes o Dash-Strike
+            if (frame.ScythePressed && IsAbilityUnlocked(AbilityId.Scythe))
             {
                 attackBufferCounter = attackBufferTime;
             }
@@ -122,12 +175,38 @@ namespace MementoMori.Combat
                 PerformScytheSlash();
             }
 
-            // Orbe de Luz direccional: E (o Clic Derecho) - puede encadenarse tras corte
-            if ((Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)) && Time.time >= lastOrbTime + orbCooldown)
+            // Orbe de Luz direccional - puede encadenarse tras corte
+            if (frame.LightOrbPressed && Time.time >= lastOrbTime + orbCooldown)
             {
                 if (controller != null && controller.IsDashing) controller.EndDashEarly();
                 CastLightOrb();
             }
+
+            // Desgarro de Memoria (AbilityId.MemoryRend)
+            if (frame.MemoryRendPressed)
+            {
+                if (controller != null && controller.IsDashing) controller.EndDashEarly();
+                PerformMemoryRend();
+            }
+        }
+
+        private PlayerInputFrame ReadCurrentInputFrame()
+        {
+            if (inputReader != null)
+            {
+                return inputReader.CurrentFrame;
+            }
+
+            return PlayerInputReader.EvaluateProfileKeys(
+                ControlProfile.KeyboardMouse,
+                Input.GetKey,
+                Input.GetKeyDown,
+                Input.GetMouseButtonDown,
+                0f,
+                0f,
+                false,
+                false,
+                false);
         }
 
         public void TriggerParry()
@@ -152,11 +231,19 @@ namespace MementoMori.Combat
             if (stats != null)
             {
                 stats.AddMana(parryManaReward);
+                stats.Posture?.ReducePosture(30f);
             }
 
-            if (attacker != null && attacker.TryGetComponent<MementoMori.Enemies.EnemyBase>(out var enemy))
+            if (attacker != null)
             {
-                enemy.Stun(1.0f);
+                if (attacker.TryGetComponent<MementoMori.Enemies.EnemyBase>(out var enemy))
+                {
+                    enemy.Stun(1.0f);
+                }
+                if (attacker.TryGetComponent<PostureSystem>(out var enemyPosture))
+                {
+                    enemyPosture.AddPostureDamage(45f);
+                }
             }
 
             VFXManager.Instance?.SpawnHitSparks(transform.position);
@@ -184,13 +271,14 @@ namespace MementoMori.Combat
             float damageMultiplier = (comboStep == 3) ? 1.35f : (isDashStrike ? 1.25f : 1f);
             if (parryRiposteTimer > 0f)
             {
-                damageMultiplier *= 1.5f;
+                damageMultiplier *= (1.5f + bonusRiposteMultiplier);
                 parryRiposteTimer = 0f;
             }
             float activeRange = (comboStep == 3 || isDashStrike) ? scytheRange * 1.18f : scytheRange;
 
-            bool attackDown = (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) && controller != null && !controller.IsGrounded;
-            bool attackUp = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            PlayerInputFrame frame = ReadCurrentInputFrame();
+            bool attackDown = frame.DownHeld && controller != null && !controller.IsGrounded;
+            bool attackUp = frame.UpHeld;
 
             Animator anim = GetComponentInChildren<Animator>();
             if (anim != null)
@@ -266,11 +354,12 @@ namespace MementoMori.Combat
         public Vector2 GetAimDirection()
         {
             EnsureComponents();
-            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow))
+            PlayerInputFrame frame = ReadCurrentInputFrame();
+            if (frame.UpHeld)
             {
                 return Vector2.up;
             }
-            if ((Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) && controller != null && !controller.IsGrounded)
+            if (frame.DownHeld && controller != null && !controller.IsGrounded)
             {
                 return Vector2.down;
             }
@@ -281,6 +370,10 @@ namespace MementoMori.Combat
         public GameObject CastLightOrb(Vector2? directionOverride = null)
         {
             EnsureComponents();
+            if (!IsAbilityUnlocked(AbilityId.LightOrb))
+            {
+                return null;
+            }
             if (stats == null || !stats.TryConsumeMana(orbManaCost))
             {
                 return null;
@@ -304,13 +397,83 @@ namespace MementoMori.Combat
             {
                 GameObject orbObj = Instantiate(lightOrbPrefab, spawnPos, Quaternion.identity);
                 LightOrbProjectile orb = orbObj.GetComponent<LightOrbProjectile>();
-                if (orb != null) orb.Initialize(direction);
+                if (orb != null)
+                {
+                    orb.ConfigureModifiers(hasPiercingOrb, orbDamageMultiplier);
+                    orb.Initialize(direction);
+                }
                 return orbObj;
             }
             else
             {
-                return CreateCleanRuntimeOrb(spawnPos, direction);
+                GameObject orbObj = CreateCleanRuntimeOrb(spawnPos, direction);
+                if (orbObj != null && orbObj.TryGetComponent<LightOrbProjectile>(out var orb))
+                {
+                    orb.ConfigureModifiers(hasPiercingOrb, orbDamageMultiplier);
+                }
+                return orbObj;
             }
+        }
+
+        public bool CanPerformMemoryRend()
+        {
+            EnsureComponents();
+            if (!IsAbilityUnlocked(AbilityId.MemoryRend)) return false;
+            if (stats == null || stats.IsDead || stats.IsChannelingHeal) return false;
+            if (Time.time < lastMemoryRendTime + memoryRendCooldown) return false;
+            return stats.CurrentMana >= memoryRendManaCost;
+        }
+
+        public bool PerformMemoryRend()
+        {
+            if (!CanPerformMemoryRend()) return false;
+            if (!stats.TryConsumeMana(memoryRendManaCost)) return false;
+
+            lastMemoryRendTime = Time.time;
+            int facing = controller != null ? controller.FacingDirection : 1;
+            Vector2 dir = new Vector2(facing, 0f);
+            Vector2 origin = (Vector2)transform.position + dir * (memoryRendRange * 0.5f);
+
+            VFXManager.Instance?.SpawnSlashTrail(origin, dir);
+            AudioManager.Instance?.PlayScytheSlash();
+            CameraFollow2D.Instance?.TriggerShake(0.11f, 0.18f);
+
+            Collider2D[] hits = Physics2D.OverlapCircleAll(origin, memoryRendRange * 0.55f);
+            foreach (var col in hits)
+            {
+                if (col == null || col.gameObject == gameObject) continue;
+
+                Vector2 hitDir = (col.transform.position - transform.position).normalized;
+                if (col.TryGetComponent<MementoMori.Enemies.EnemyBase>(out var enemy))
+                {
+                    enemy.TakeHit(new MementoMori.Enemies.DamageContext
+                    {
+                        Damage = memoryRendDamage,
+                        PostureDamage = memoryRendPostureDamage * postureDamageMultiplier,
+                        HitDirection = hitDir,
+                        IsMemoryRend = true,
+                        BypassesShield = true
+                    });
+                    if (!enemy.IsDead)
+                    {
+                        enemy.Stun(0.8f);
+                    }
+                    continue;
+                }
+
+                if (col.TryGetComponent<PostureSystem>(out var targetPosture))
+                {
+                    targetPosture.AddPostureDamage(memoryRendPostureDamage);
+                }
+
+                if (col.TryGetComponent<IDamageable>(out var target))
+                {
+                    target.TakeDamage(memoryRendDamage, hitDir);
+                }
+            }
+
+            OnMemoryRendExecuted?.Invoke();
+            return true;
         }
 
         public GameObject CreateCleanRuntimeOrb(Vector2 spawnPos, Vector2 direction)

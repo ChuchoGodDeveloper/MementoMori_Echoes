@@ -137,6 +137,13 @@ namespace MementoMori.Persistence
             return true;
         }
 
+        public bool SpendMemoryFragments(int amount)
+        {
+            if (amount <= 0 || MemoryFragmentsCount < amount) return false;
+            MemoryFragmentsCount -= amount;
+            return true;
+        }
+
         public bool IsEchoUnlocked(string echoId) =>
             !string.IsNullOrWhiteSpace(echoId) && unlockedEchoIds.Contains(echoId);
 

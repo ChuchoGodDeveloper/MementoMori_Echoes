@@ -39,6 +39,7 @@ namespace MementoMori.EditorTools
                 new EditorBuildSettingsScene(SCENE_TOWER, true)
             };
 
+            WorldPopulationBuilder.PopulateAllScenes();
             EditorSceneManager.OpenScene(SCENE_MENU);
             Debug.Log("[Memento Mori] ¡Ciclo completo (MainMenu [0] + Bosque + Cavernas + Torreón) registrado en Build Settings!");
         }

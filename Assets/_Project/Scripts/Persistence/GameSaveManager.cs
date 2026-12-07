@@ -79,6 +79,10 @@ namespace MementoMori.Persistence
         /// </summary>
         public void Initialize(ISaveStorage customStorage, string slotKey = DefaultSlotKey)
         {
+            if (Instance == null)
+            {
+                Instance = this;
+            }
             storage = customStorage ?? throw new ArgumentNullException(nameof(customStorage));
             activeSlotKey = string.IsNullOrWhiteSpace(slotKey) ? DefaultSlotKey : slotKey;
             state ??= new ProgressionState();

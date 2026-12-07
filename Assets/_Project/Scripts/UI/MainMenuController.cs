@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using MementoMori.Core;
+using MementoMori.Persistence;
 
 namespace MementoMori.UI
 {
@@ -15,7 +16,28 @@ namespace MementoMori.UI
             {
                 GameManager.Instance.ResetNewGame();
             }
+            if (GameSaveManager.Instance != null)
+            {
+                GameSaveManager.Instance.StartNewGame();
+            }
             SceneManager.LoadScene(FIRST_LEVEL_SCENE);
+        }
+
+        public void ContinueGame()
+        {
+            Time.timeScale = 1f;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.LoadSavedGame(FIRST_LEVEL_SCENE);
+            }
+            else if (GameSaveManager.Instance != null)
+            {
+                GameSaveManager.Instance.LoadOrCreate();
+                string target = string.IsNullOrWhiteSpace(GameSaveManager.Instance.State.CurrentSceneName)
+                    ? FIRST_LEVEL_SCENE
+                    : GameSaveManager.Instance.State.CurrentSceneName;
+                SceneManager.LoadScene(target);
+            }
         }
 
         public void QuitGame()
