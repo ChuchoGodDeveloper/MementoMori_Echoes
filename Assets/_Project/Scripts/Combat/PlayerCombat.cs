@@ -230,13 +230,29 @@ namespace MementoMori.Combat
             GameObject slashGo = new GameObject("ScytheSlash_Visual");
             slashGo.transform.position = origin;
             slashGo.transform.localScale = new Vector3(facing, 1f, 1f);
+            slashGo.transform.rotation = Quaternion.Euler(0f, 0f, facing * 28f);
             SpriteRenderer sr = slashGo.AddComponent<SpriteRenderer>();
             sr.sprite = chosen;
             sr.sortingOrder = 6;
             LastScytheVisualSpawned = slashGo;
             if (Application.isPlaying)
             {
+                StartCoroutine(AnimateScytheArcRoutine(slashGo.transform, facing, 0.16f));
                 Destroy(slashGo, 0.16f);
+            }
+        }
+
+        private System.Collections.IEnumerator AnimateScytheArcRoutine(Transform arcTransform, int facing, float duration)
+        {
+            float elapsed = 0f;
+            float startAngle = facing * 34f;
+            float endAngle = -facing * 42f;
+            while (arcTransform != null && elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration));
+                arcTransform.rotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(startAngle, endAngle, t));
+                yield return null;
             }
         }
 
@@ -341,6 +357,10 @@ namespace MementoMori.Combat
 
             VFXManager.Instance?.SpawnSlashTrail(origin, slashDir);
             SpawnScytheSpriteArc(origin, facing);
+            if (TryGetComponent<ProceduralSpriteAnimator>(out var procAnim))
+            {
+                procAnim.TriggerAttackLunge(facing);
+            }
 
             Collider2D[] hits = Physics2D.OverlapCircleAll(origin, activeRange);
             bool hitAnyTarget = false;

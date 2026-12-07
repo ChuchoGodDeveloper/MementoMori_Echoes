@@ -449,6 +449,7 @@ namespace MementoMori.EditorTools
             if (player != null)
             {
                 AssignSingleSprite(player.gameObject, 5, "Characters/Lumen_01.png");
+                EnsureProceduralAnimator(player.gameObject);
                 if (player.TryGetComponent<PlayerCombat>(out var combat))
                 {
                     combat.ConfigureScytheSprites(LoadArtSprites(
@@ -519,6 +520,50 @@ namespace MementoMori.EditorTools
                 vfx.ConfigureArtSprites(LoadArtSprite("VFX/ArcaneBurstVfx_01.png"));
             }
 
+            foreach (EnemyBase enemy in Object.FindObjectsByType<EnemyBase>(FindObjectsInactive.Include))
+            {
+                EnsureProceduralAnimator(enemy.gameObject);
+            }
+
+            // Remove any leftover debug/placeholder objects
+            foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                if (t == null) continue;
+                string n = t.gameObject.name;
+                if (n.IndexOf("Placeholder", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("TestBox", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || (n.IndexOf("Debug", System.StringComparison.OrdinalIgnoreCase) >= 0 && t.GetComponent<SpriteRenderer>() != null))
+                {
+                    Object.DestroyImmediate(t.gameObject);
+                }
+            }
+
+            // Add dark solid subsoil fill below every horizontal Floor_* so parallax never leaks underneath
+            Sprite subsoilTile = LoadArtSprite("Tiles_Platforms/ObsidianWall_01.png");
+            if (subsoilTile != null)
+            {
+                foreach (SpriteRenderer floorSr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
+                {
+                    if (floorSr == null || !floorSr.gameObject.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase)) continue;
+                    Bounds fb = floorSr.bounds;
+                    if (fb.size.x < 1f) continue;
+                    GameObject subGo = new GameObject($"Subsoil_{floorSr.gameObject.name}");
+                    subGo.transform.SetParent(root, false);
+                    const float fillDepth = 14f;
+                    subGo.transform.position = new Vector3(fb.center.x, fb.min.y - fillDepth * 0.5f + 0.05f, 0f);
+                    SpriteRenderer subSr = subGo.AddComponent<SpriteRenderer>();
+                    subSr.sprite = subsoilTile;
+                    subSr.drawMode = SpriteDrawMode.Tiled;
+                    subSr.size = new Vector2(fb.size.x, fillDepth);
+                    subSr.color = new Color(0.20f, 0.18f, 0.23f, 1f);
+                    subSr.sortingLayerName = "Default";
+                    subSr.sortingOrder = -1;
+                }
+            }
+
+            bool isVerticalTower = string.Equals(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, "TorreonDelJuicio", System.StringComparison.Ordinal);
+            Vector2 parallaxSize = isVerticalTower ? new Vector2(220f, 90f) : new Vector2(360f, 22f);
+
             for (int i = 0; i < bgRelativePaths.Length; i++)
             {
                 Sprite bg = LoadArtSprite(bgRelativePaths[i]);
@@ -533,7 +578,7 @@ namespace MementoMori.EditorTools
                 SpriteRenderer sr = bgGo.AddComponent<SpriteRenderer>();
                 sr.sprite = bg;
                 sr.drawMode = SpriteDrawMode.Tiled;
-                sr.size = new Vector2(220f, 12f);
+                sr.size = parallaxSize;
                 sr.sortingLayerName = "Default";
                 sr.sortingOrder = -50 + i * 8;
 
@@ -556,6 +601,15 @@ namespace MementoMori.EditorTools
             sr.sortingLayerName = "Default";
             sr.sortingOrder = sortingOrder;
             return go;
+        }
+
+        private static void EnsureProceduralAnimator(GameObject go)
+        {
+            if (go == null) return;
+            if (go.GetComponent<ProceduralSpriteAnimator>() == null)
+            {
+                go.AddComponent<ProceduralSpriteAnimator>();
+            }
         }
 
         private static void RepairMisplacedOpenDoor(string doorName, System.Predicate<Vector3> isMisplaced, Vector3 expectedOpenPos)

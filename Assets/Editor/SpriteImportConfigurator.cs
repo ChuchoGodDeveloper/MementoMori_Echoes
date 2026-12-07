@@ -68,6 +68,10 @@ namespace MementoMori.EditorTools
 
             TextureImporterSettings settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
+            if (assetPath.Contains("/Tiles_Platforms/") || assetPath.Contains("/Backgrounds/"))
+            {
+                settings.spriteMeshType = SpriteMeshType.FullRect;
+            }
             if (isLumen)
             {
                 // Player CapsuleCollider2D is centered at (0,0) with height 1.0u; align feet (~bottomPadding) near -0.5u.

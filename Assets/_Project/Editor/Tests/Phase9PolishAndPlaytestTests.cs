@@ -1276,6 +1276,45 @@ namespace MementoMori.Testing
                 Object.DestroyImmediate(playerGo);
             }
         }
+
+        [Test]
+        public void VisualPolish_GroundTilesHaveNoPadding_SubsoilAndProceduralAnimatorWired()
+        {
+            string[] tilePaths =
+            {
+                "Assets/Art/Sprites/Tiles_Platforms/ForestGroundTile_01.png",
+                "Assets/Art/Sprites/Tiles_Platforms/ForestGroundTile_02.png",
+                "Assets/Art/Sprites/Tiles_Platforms/ObsidianWall_01.png"
+            };
+            foreach (string path in tilePaths)
+            {
+                Texture2D tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                Assert.IsNotNull(tex, $"Missing tile texture: {path}");
+                Sprite sp = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                Assert.IsNotNull(sp, $"Missing tile sprite: {path}");
+                Assert.AreEqual(tex.width, Mathf.RoundToInt(sp.rect.width), $"{path} width mismatch");
+                Assert.AreEqual(tex.height, Mathf.RoundToInt(sp.rect.height), $"{path} height mismatch");
+            }
+
+            EditorSceneManager.OpenScene(WorldPopulationBuilder.SceneForest, OpenSceneMode.Single);
+            PlayerController2D player = Object.FindAnyObjectByType<PlayerController2D>();
+            Assert.IsNotNull(player);
+            ProceduralSpriteAnimator playerAnim = player.GetComponent<ProceduralSpriteAnimator>();
+            Assert.IsNotNull(playerAnim, "Lumen must have ProceduralSpriteAnimator.");
+
+            GameObject subsoil = GameObject.Find("Subsoil_Floor_Awakening");
+            Assert.IsNotNull(subsoil, "Subsoil_Floor_Awakening must exist under Floor_Awakening.");
+            SpriteRenderer subSr = subsoil.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(subSr);
+            Assert.AreEqual(-1, subSr.sortingOrder);
+
+            Sprite before = player.GetComponentInChildren<SpriteRenderer>().sprite;
+            playerAnim.TriggerAttackLunge(1);
+            playerAnim.TriggerDamageFlash();
+            playerAnim.TriggerJumpStretch();
+            playerAnim.TriggerLandSquash();
+            Assert.AreSame(before, player.GetComponentInChildren<SpriteRenderer>().sprite, "ProceduralSpriteAnimator must never overwrite SpriteRenderer.sprite.");
+        }
     }
 }
 #endif
