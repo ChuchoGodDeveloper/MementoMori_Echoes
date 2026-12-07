@@ -155,6 +155,11 @@ namespace MementoMori.Player
 
         private void Update()
         {
+            StepInputAndMovement(Time.deltaTime);
+        }
+
+        public void StepInputAndMovement(float deltaTime)
+        {
             EnsureComponents();
 
             if ((stats != null && (stats.IsDead || stats.IsChannelingHeal)) || IsStaggered || MementoMori.UI.DialogueUIController.IsAnyDialogueOpen)
@@ -171,7 +176,8 @@ namespace MementoMori.Player
 
             UpdateGroundStatus();
 
-            if (frame.TacticalHealPressed && stats != null)
+            bool healPressed = inputReader != null ? inputReader.ConsumeTacticalHealPressed() : frame.TacticalHealPressed;
+            if (healPressed && stats != null)
             {
                 stats.TryStartTacticalHeal(isGrounded, isDashing, IsStaggered);
             }
@@ -194,13 +200,14 @@ namespace MementoMori.Player
             }
 
             // Entrada de Salto
-            if (frame.JumpPressed)
+            bool jumpPressed = inputReader != null ? inputReader.ConsumeJumpPressed() : frame.JumpPressed;
+            if (jumpPressed)
             {
                 jumpBufferCounter = jumpBufferTime;
             }
             else if (jumpBufferCounter > 0f)
             {
-                jumpBufferCounter -= Time.deltaTime;
+                jumpBufferCounter -= deltaTime;
             }
 
             // Procesar Salto o Doble Salto
@@ -220,7 +227,8 @@ namespace MementoMori.Player
             }
 
             // Entrada de Dash
-            if (frame.DashPressed && canDash && IsAbilityUnlocked(AbilityId.Dash))
+            bool dashPressed = inputReader != null ? inputReader.ConsumeDashPressed() : frame.DashPressed;
+            if (dashPressed && canDash && IsAbilityUnlocked(AbilityId.Dash))
             {
                 StartCoroutine(PerformDash());
             }

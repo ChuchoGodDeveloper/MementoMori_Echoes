@@ -1049,7 +1049,11 @@ namespace MementoMori.Testing
             ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
             foreach (ToxicMist mist in mists)
             {
-                Assert.IsNotNull(mist.GetComponent<ToxicMistSurface>(), $"{scenePath}: {mist.name} missing ToxicMistSurface.");
+                AcidPoolVisual acid = mist.GetComponent<AcidPoolVisual>();
+                Assert.IsNotNull(acid, $"{scenePath}: {mist.name} missing AcidPoolVisual.");
+                SpriteRenderer sr = mist.GetComponent<SpriteRenderer>();
+                Assert.IsNotNull(sr);
+                Assert.LessOrEqual(sr.sortingOrder, 0, $"{scenePath}: {mist.name} must not render above floors/subsoil.");
             }
         }
 
@@ -1314,6 +1318,98 @@ namespace MementoMori.Testing
             playerAnim.TriggerJumpStretch();
             playerAnim.TriggerLandSquash();
             Assert.AreSame(before, player.GetComponentInChildren<SpriteRenderer>().sprite, "ProceduralSpriteAnimator must never overwrite SpriteRenderer.sprite.");
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScenes_AllSolidColliders_HaveVisibleSpriteAndAlignedBounds(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics2D.SyncTransforms();
+
+            Collider2D[] allCols = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Exclude);
+            foreach (Collider2D col in allCols)
+            {
+                if (col == null || !col.enabled || col.isTrigger) continue;
+                GameObject go = col.gameObject;
+                if (go.GetComponent<PlayerController2D>() != null || go.GetComponent<EnemyBase>() != null) continue;
+                if (go.name == "Wall_Left" || go.name == "Wall_Right" || go.name.StartsWith("Ceiling", System.StringComparison.OrdinalIgnoreCase)) continue;
+
+                SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
+                Assert.IsNotNull(sr, $"{scenePath}: Solid collider {go.name} has no SpriteRenderer.");
+                Assert.IsTrue(sr.enabled && sr.sprite != null && sr.color.a > 0.05f, $"{scenePath}: Solid collider {go.name} has no visible sprite.");
+                Assert.LessOrEqual(col.bounds.max.y, sr.bounds.max.y + 0.15f,
+                    $"{scenePath}: Solid collider {go.name} protrudes above its sprite (col.max.y={col.bounds.max.y:F2} > sr.max.y={sr.bounds.max.y:F2}).");
+            }
+        }
+
+        [Test]
+        public void PlayerInputReader_DrivesControllerJumpWithWAndUpArrow_AndCombatScytheWithQ()
+        {
+            GameObject floorGo = new GameObject("TestFloor");
+            GameObject playerGo = new GameObject("TestLumenInputFlow");
+            GameObject enemyGo = new GameObject("TestEnemyInputFlow");
+            try
+            {
+                int groundLayer = LayerMask.NameToLayer("Ground");
+                if (groundLayer >= 0) floorGo.layer = groundLayer;
+                floorGo.transform.position = new Vector3(0f, -1f, 0f);
+                floorGo.AddComponent<BoxCollider2D>().size = new Vector2(12f, 1f);
+
+                playerGo.transform.position = new Vector3(0f, 0.1f, 0f);
+                Rigidbody2D rb = playerGo.AddComponent<Rigidbody2D>();
+                rb.gravityScale = 0f;
+                playerGo.AddComponent<BoxCollider2D>().size = new Vector2(0.7f, 1.0f);
+                playerGo.AddComponent<PlayerStats>();
+                PlayerInputReader reader = playerGo.AddComponent<PlayerInputReader>();
+                PlayerController2D ctrl = playerGo.AddComponent<PlayerController2D>();
+                PlayerCombat combat = playerGo.AddComponent<PlayerCombat>();
+
+                Sprite scytheSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Sprites/Weapons_Projectiles/CrystalScythe_01.png");
+                combat.ConfigureScytheSprites(new[] { scytheSprite });
+
+                enemyGo.transform.position = new Vector3(1.1f, 0.1f, 0f);
+                enemyGo.AddComponent<Rigidbody2D>().gravityScale = 0f;
+                enemyGo.AddComponent<BoxCollider2D>().size = new Vector2(1f, 1f);
+                LesserShadow enemy = enemyGo.AddComponent<LesserShadow>();
+                Physics2D.SyncTransforms();
+
+                // 1) W -> PlayerInputReader -> PlayerController2D jump
+                PlayerInputFrame wFrame = PlayerInputReader.EvaluateCustomKeyboardMouse(
+                    reader.Keybindings, k => k == KeyCode.W, k => k == KeyCode.W, _ => false, 0f, false, false);
+                Assert.IsTrue(wFrame.JumpPressed);
+                reader.SetInjectedFrame(wFrame);
+                ctrl.StepInputAndMovement(0.016f);
+                Assert.Greater(rb.linearVelocity.y, 0.5f, "W key through PlayerInputReader must trigger upward jump velocity.");
+
+                // 2) UpArrow -> PlayerInputReader -> PlayerController2D jump
+                rb.linearVelocity = Vector2.zero;
+                playerGo.transform.position = new Vector3(0f, 0.1f, 0f);
+                Physics2D.SyncTransforms();
+                PlayerInputFrame upFrame = PlayerInputReader.EvaluateCustomKeyboardMouse(
+                    reader.Keybindings, k => k == KeyCode.UpArrow, k => k == KeyCode.UpArrow, _ => false, 0f, false, false);
+                Assert.IsTrue(upFrame.JumpPressed);
+                reader.SetInjectedFrame(upFrame);
+                ctrl.StepInputAndMovement(0.016f);
+                Assert.Greater(rb.linearVelocity.y, 0.5f, "UpArrow key through PlayerInputReader must trigger upward jump velocity.");
+
+                // 3) Q -> PlayerInputReader -> PlayerCombat slash
+                float hpBefore = enemy.CurrentHealth;
+                PlayerInputFrame qFrame = PlayerInputReader.EvaluateCustomKeyboardMouse(
+                    reader.Keybindings, _ => false, k => k == KeyCode.Q, _ => false, 0f, false, false);
+                Assert.IsTrue(qFrame.ScythePressed);
+                reader.SetInjectedFrame(qFrame);
+                bool slashed = combat.StepCombatInput(0.016f);
+                Assert.IsTrue(slashed, "Q key through PlayerInputReader must execute PlayerCombat scythe slash.");
+                Assert.Less(enemy.CurrentHealth, hpBefore, "Enemy HP must decrease from Q slash via PlayerInputReader.");
+                Assert.IsNotNull(combat.LastScytheVisualSpawned);
+                Object.DestroyImmediate(combat.LastScytheVisualSpawned);
+            }
+            finally
+            {
+                Object.DestroyImmediate(enemyGo);
+                Object.DestroyImmediate(playerGo);
+                Object.DestroyImmediate(floorGo);
+            }
         }
     }
 }

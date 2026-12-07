@@ -107,6 +107,7 @@ namespace MementoMori.Combat
 
         public bool IsAbilityUnlocked(AbilityId ability)
         {
+            if (ability == AbilityId.Scythe) return true;
             if (!enforceAbilityProgression || GameSaveManager.Instance == null) return true;
             return GameSaveManager.Instance.State.HasAbility(ability);
         }
@@ -132,20 +133,25 @@ namespace MementoMori.Combat
 
         private void Update()
         {
+            StepCombatInput(Time.deltaTime);
+        }
+
+        public bool StepCombatInput(float deltaTime)
+        {
             EnsureComponents();
 
             if ((stats != null && (stats.IsDead || stats.IsChannelingHeal))
                 || (controller != null && controller.IsStaggered)
-                || MementoMori.UI.DialogueUIController.IsAnyDialogueOpen) return;
+                || MementoMori.UI.DialogueUIController.IsAnyDialogueOpen) return false;
 
             // Actualizar ventana de Parry y Riposte
             if (parryRiposteTimer > 0f)
             {
-                parryRiposteTimer -= Time.deltaTime;
+                parryRiposteTimer -= deltaTime;
             }
             if (parryTimer > 0f)
             {
-                parryTimer -= Time.deltaTime;
+                parryTimer -= deltaTime;
                 if (spriteRenderer != null)
                 {
                     spriteRenderer.color = parryTimer > 0f ? new Color(0.45f, 0.95f, 1f, 1f) : Color.white;
@@ -159,22 +165,25 @@ namespace MementoMori.Combat
             }
 
             PlayerInputFrame frame = ReadCurrentInputFrame();
+            bool executedScythe = false;
 
             // Input de Parry (puede cancelar ataque o dash)
-            if (frame.ParryPressed && Time.time >= lastParryTime + parryCooldown && IsAbilityUnlocked(AbilityId.Parry))
+            bool parryPressed = inputReader != null ? inputReader.ConsumeParryPressed() : frame.ParryPressed;
+            if (parryPressed && Time.time >= lastParryTime + parryCooldown && IsAbilityUnlocked(AbilityId.Parry))
             {
                 if (controller != null && controller.IsDashing) controller.EndDashEarly();
                 TriggerParry();
             }
 
             // Input buffering para combo fluido de 3 cortes o Dash-Strike
-            if (frame.ScythePressed && IsAbilityUnlocked(AbilityId.Scythe))
+            bool scythePressed = inputReader != null ? inputReader.ConsumeScythePressed() : frame.ScythePressed;
+            if (scythePressed && IsAbilityUnlocked(AbilityId.Scythe))
             {
                 attackBufferCounter = attackBufferTime;
             }
             else if (attackBufferCounter > 0f)
             {
-                attackBufferCounter -= Time.deltaTime;
+                attackBufferCounter -= deltaTime;
             }
 
             if (attackBufferCounter > 0f && Time.time >= lastAttackTime + currentAttackCooldown)
@@ -185,28 +194,33 @@ namespace MementoMori.Combat
                     controller.EndDashEarly();
                 }
                 PerformScytheSlash();
+                executedScythe = true;
             }
 
             // Orbe de Luz direccional - puede encadenarse tras corte
-            if (frame.LightOrbPressed && Time.time >= lastOrbTime + orbCooldown)
+            bool orbPressed = inputReader != null ? inputReader.ConsumeLightOrbPressed() : frame.LightOrbPressed;
+            if (orbPressed && Time.time >= lastOrbTime + orbCooldown)
             {
                 if (controller != null && controller.IsDashing) controller.EndDashEarly();
                 CastLightOrb();
             }
 
             // Desgarro de Memoria (AbilityId.MemoryRend)
-            if (frame.MemoryRendPressed)
+            bool rendPressed = inputReader != null ? inputReader.ConsumeMemoryRendPressed() : frame.MemoryRendPressed;
+            if (rendPressed)
             {
                 if (controller != null && controller.IsDashing) controller.EndDashEarly();
                 PerformMemoryRend();
             }
+
+            return executedScythe;
         }
 
         private PlayerInputFrame ReadCurrentInputFrame()
         {
             if (inputReader != null)
             {
-                return inputReader.CurrentFrame;
+                return inputReader.ReadFrame();
             }
 
             return PlayerInputReader.EvaluateProfileKeys(

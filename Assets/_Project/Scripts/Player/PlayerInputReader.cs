@@ -134,6 +134,17 @@ namespace MementoMori.Player
 
         private bool hasInjectedFrame = false;
         private PlayerInputFrame injectedFrame;
+        private int lastReadUnityFrame = -1;
+
+        private const float InputBufferWindow = 0.14f;
+        private float jumpBufferTimer;
+        private float scytheBufferTimer;
+        private float dashBufferTimer;
+        private float parryBufferTimer;
+        private float orbBufferTimer;
+        private float memoryRendBufferTimer;
+        private float healBufferTimer;
+        private float interactBufferTimer;
 
         public ControlProfile ActiveProfile => activeProfile;
         public CustomKeybindings Keybindings { get; } = new CustomKeybindings();
@@ -158,6 +169,16 @@ namespace MementoMori.Player
         {
             if (Application.isPlaying)
             {
+                float dt = Time.deltaTime;
+                if (jumpBufferTimer > 0f) jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - dt);
+                if (scytheBufferTimer > 0f) scytheBufferTimer = Mathf.Max(0f, scytheBufferTimer - dt);
+                if (dashBufferTimer > 0f) dashBufferTimer = Mathf.Max(0f, dashBufferTimer - dt);
+                if (parryBufferTimer > 0f) parryBufferTimer = Mathf.Max(0f, parryBufferTimer - dt);
+                if (orbBufferTimer > 0f) orbBufferTimer = Mathf.Max(0f, orbBufferTimer - dt);
+                if (memoryRendBufferTimer > 0f) memoryRendBufferTimer = Mathf.Max(0f, memoryRendBufferTimer - dt);
+                if (healBufferTimer > 0f) healBufferTimer = Mathf.Max(0f, healBufferTimer - dt);
+                if (interactBufferTimer > 0f) interactBufferTimer = Mathf.Max(0f, interactBufferTimer - dt);
+
                 ReadFrame();
             }
         }
@@ -193,11 +214,43 @@ namespace MementoMori.Player
             injectedFrame = frame;
             hasInjectedFrame = true;
             CurrentFrame = frame;
+            LatchBufferedPresses(frame);
         }
 
         public void ClearInjectedFrame()
         {
             hasInjectedFrame = false;
+        }
+
+        public bool ConsumeJumpPressed() => ConsumeTimer(ref jumpBufferTimer, CurrentFrame.JumpPressed);
+        public bool ConsumeScythePressed() => ConsumeTimer(ref scytheBufferTimer, CurrentFrame.ScythePressed);
+        public bool ConsumeDashPressed() => ConsumeTimer(ref dashBufferTimer, CurrentFrame.DashPressed);
+        public bool ConsumeParryPressed() => ConsumeTimer(ref parryBufferTimer, CurrentFrame.ParryPressed);
+        public bool ConsumeLightOrbPressed() => ConsumeTimer(ref orbBufferTimer, CurrentFrame.LightOrbPressed);
+        public bool ConsumeMemoryRendPressed() => ConsumeTimer(ref memoryRendBufferTimer, CurrentFrame.MemoryRendPressed);
+        public bool ConsumeTacticalHealPressed() => ConsumeTimer(ref healBufferTimer, CurrentFrame.TacticalHealPressed);
+        public bool ConsumeInteractPressed() => ConsumeTimer(ref interactBufferTimer, CurrentFrame.InteractPressed);
+
+        private static bool ConsumeTimer(ref float timer, bool currentFlag)
+        {
+            if (timer > 0f || currentFlag)
+            {
+                timer = 0f;
+                return true;
+            }
+            return false;
+        }
+
+        private void LatchBufferedPresses(PlayerInputFrame frame)
+        {
+            if (frame.JumpPressed) jumpBufferTimer = InputBufferWindow;
+            if (frame.ScythePressed) scytheBufferTimer = InputBufferWindow;
+            if (frame.DashPressed) dashBufferTimer = InputBufferWindow;
+            if (frame.ParryPressed) parryBufferTimer = InputBufferWindow;
+            if (frame.LightOrbPressed) orbBufferTimer = InputBufferWindow;
+            if (frame.MemoryRendPressed) memoryRendBufferTimer = InputBufferWindow;
+            if (frame.TacticalHealPressed) healBufferTimer = InputBufferWindow;
+            if (frame.InteractPressed) interactBufferTimer = InputBufferWindow;
         }
 
         public PlayerInputFrame ReadFrame()
@@ -207,6 +260,12 @@ namespace MementoMori.Player
                 CurrentFrame = injectedFrame;
                 return CurrentFrame;
             }
+
+            if (Application.isPlaying && lastReadUnityFrame == Time.frameCount)
+            {
+                return CurrentFrame;
+            }
+            lastReadUnityFrame = Time.frameCount;
 
             float axisH = 0f;
             float axisV = 0f;
@@ -233,6 +292,7 @@ namespace MementoMori.Player
                     jumpHeld,
                     rightTrigger);
 
+            LatchBufferedPresses(CurrentFrame);
             return CurrentFrame;
         }
 
@@ -258,7 +318,7 @@ namespace MementoMori.Player
             frame.JumpHeld = axisJumpHeld || isKeyHeld(jumpKey) || isKeyHeld(KeyCode.W) || isKeyHeld(KeyCode.UpArrow) || isKeyHeld(KeyCode.Space);
 
             frame.DashPressed = isKeyDown(kb.GetKey(KeyAction.Dash)) || isKeyDown(KeyCode.RightShift);
-            frame.ScythePressed = isKeyDown(kb.GetKey(KeyAction.Scythe)) || isMouseDown(0);
+            frame.ScythePressed = isKeyDown(kb.GetKey(KeyAction.Scythe)) || isKeyDown(KeyCode.Q) || isMouseDown(0);
             frame.LightOrbPressed = isKeyDown(kb.GetKey(KeyAction.LightOrb)) || isMouseDown(1);
             frame.ParryPressed = isKeyDown(kb.GetKey(KeyAction.Parry));
             frame.TacticalHealPressed = isKeyDown(kb.GetKey(KeyAction.TacticalHeal));

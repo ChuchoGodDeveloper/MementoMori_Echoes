@@ -93,6 +93,7 @@ namespace MementoMori.EditorTools
             AssignVariantSprites(wisp, 4, "Enemies/WispKamikaze_01.png", "Enemies/WispKamikaze_02.png", "Enemies/WispKamikaze_03.png", "Enemies/WispKamikaze_04.png");
 
             GameObject mimic = CreateEnemy<OblivionMimic>(root, "Enemy_OblivionMimic_Forest", new Vector3(47f, 2.5f, 0f), flying: false);
+            AssignSingleSprite(mimic, 4, "Enemies/OblivionMimic_01.png");
             if (mimic.TryGetComponent<OblivionMimic>(out var mimicComp))
             {
                 mimicComp.ConfigureMimicSprites(
@@ -232,16 +233,89 @@ namespace MementoMori.EditorTools
 
         private static void UpgradeToxicMistVisuals()
         {
+            // Collect all horizontal Floor_* bounds (excluding Subsoil_* and narrow islands inside pits)
+            var floorBounds = new System.Collections.Generic.List<Bounds>();
+            foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
+            {
+                if (sr == null) continue;
+                if (sr.gameObject.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase) && sr.bounds.size.x >= 8f)
+                {
+                    floorBounds.Add(sr.bounds);
+                }
+            }
+
             ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
             foreach (ToxicMist mist in mists)
             {
                 if (mist == null) continue;
-                ToxicMistSurface surface = mist.GetComponent<ToxicMistSurface>();
-                if (surface == null)
+
+                SpriteRenderer mistSr = mist.GetComponent<SpriteRenderer>();
+                BoxCollider2D mistCol = mist.GetComponent<BoxCollider2D>();
+                float rawWidth = mistSr != null
+                    ? Mathf.Abs(mistSr.size.x * mist.transform.lossyScale.x)
+                    : (mistCol != null ? Mathf.Abs(mistCol.size.x * mist.transform.lossyScale.x) : 12f);
+                float rawHeight = mistSr != null
+                    ? Mathf.Clamp(Mathf.Abs(mistSr.size.y * mist.transform.lossyScale.y), 1.2f, 2.4f)
+                    : 1.8f;
+
+                float centerX = mist.transform.position.x;
+                float leftWallX = float.NegativeInfinity;
+                float rightWallX = float.PositiveInfinity;
+                float minFlankFloorTopY = float.PositiveInfinity;
+
+                foreach (Bounds fb in floorBounds)
                 {
-                    surface = mist.gameObject.AddComponent<ToxicMistSurface>();
+                    // Skip floors that sit high above or directly over/under a wide abyss without flanking it
+                    if (fb.max.y < mist.transform.position.y - 1f) continue;
+
+                    if (fb.max.x <= centerX && fb.max.x > leftWallX)
+                    {
+                        leftWallX = fb.max.x;
+                        minFlankFloorTopY = Mathf.Min(minFlankFloorTopY, fb.max.y);
+                    }
+                    if (fb.min.x >= centerX && fb.min.x < rightWallX)
+                    {
+                        rightWallX = fb.min.x;
+                        minFlankFloorTopY = Mathf.Min(minFlankFloorTopY, fb.max.y);
+                    }
                 }
-                surface.ApplySurfaceVisual();
+
+                float finalX = centerX;
+                float finalWidth = Mathf.Clamp(rawWidth, 4f, 60f);
+                if (!float.IsNegativeInfinity(leftWallX) && !float.IsPositiveInfinity(rightWallX) && rightWallX > leftWallX + 1.5f)
+                {
+                    finalX = (leftWallX + rightWallX) * 0.5f;
+                    finalWidth = Mathf.Max(2f, (rightWallX - leftWallX) - 0.1f);
+                }
+
+                float finalY = mist.transform.position.y;
+                if (!float.IsPositiveInfinity(minFlankFloorTopY) && finalY + rawHeight * 0.5f > minFlankFloorTopY - 0.2f)
+                {
+                    finalY = minFlankFloorTopY - 0.2f - rawHeight * 0.5f;
+                }
+
+                mist.transform.position = new Vector3(finalX, finalY, mist.transform.position.z);
+                mist.transform.localScale = Vector3.one;
+
+                if (mistCol != null)
+                {
+                    mistCol.isTrigger = true;
+                    mistCol.offset = Vector2.zero;
+                    mistCol.size = new Vector2(finalWidth, rawHeight * 0.78f);
+                }
+
+                ToxicMistSurface oldSurface = mist.GetComponent<ToxicMistSurface>();
+                if (oldSurface != null)
+                {
+                    Object.DestroyImmediate(oldSurface);
+                }
+
+                AcidPoolVisual acidVisual = mist.GetComponent<AcidPoolVisual>();
+                if (acidVisual == null)
+                {
+                    acidVisual = mist.gameObject.AddComponent<AcidPoolVisual>();
+                }
+                acidVisual.Configure(new Vector2(finalWidth, rawHeight), -2);
             }
         }
 
@@ -586,6 +660,76 @@ namespace MementoMori.EditorTools
                 float factorX = 0.88f - i * 0.14f;
                 float factorY = 0.35f - i * 0.05f;
                 pb.Configure(factorX, factorY, new Vector3(0f, 1.5f, zPos));
+            }
+
+            Sprite[] validGroundTiles = useVariantGround
+                ? LoadArtSprites("Tiles_Platforms/ForestGroundTile_01.png", "Tiles_Platforms/ForestGroundTile_02.png")
+                : LoadArtSprites("Tiles_Platforms/ForestGroundTile_01.png");
+            Sprite validPlatTile = LoadArtSprite("Tiles_Platforms/FloatingMossPlatform_01.png");
+            AuditAndRepairSolidColliders(
+                validGroundTiles != null && validGroundTiles.Length > 0 ? validGroundTiles[0] : null,
+                validPlatTile);
+        }
+
+        private static void AuditAndRepairSolidColliders(Sprite fallbackFloorTile, Sprite fallbackPlatTile)
+        {
+            Physics2D.SyncTransforms();
+            Collider2D[] allCols = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Exclude);
+            foreach (Collider2D col in allCols)
+            {
+                if (col == null || !col.enabled || col.isTrigger) continue;
+                GameObject go = col.gameObject;
+                if (go.GetComponent<PlayerController2D>() != null || go.GetComponent<EnemyBase>() != null) continue;
+                if (go.name == "Wall_Left" || go.name == "Wall_Right" || go.name.StartsWith("Ceiling", System.StringComparison.OrdinalIgnoreCase)) continue;
+
+                SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
+                bool hasVisibleSr = sr != null && sr.enabled && sr.sprite != null && sr.color.a > 0.05f;
+                if (!hasVisibleSr)
+                {
+                    Debug.LogWarning($"[ColliderAudit][Caso A] Solid collider without visible sprite: {go.name} pos={go.transform.position} size={col.bounds.size}");
+                    bool isPlatform = go.name.StartsWith("Plat_", System.StringComparison.OrdinalIgnoreCase)
+                        || go.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase)
+                        || go.name.StartsWith("MovingPlat_", System.StringComparison.OrdinalIgnoreCase);
+                    if (isPlatform)
+                    {
+                        if (sr == null) sr = go.AddComponent<SpriteRenderer>();
+                        bool isFloor = go.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase);
+                        sr.sprite = isFloor ? fallbackFloorTile : fallbackPlatTile;
+                        sr.drawMode = SpriteDrawMode.Tiled;
+                        sr.size = col.bounds.size;
+                        sr.color = Color.white;
+                        sr.enabled = true;
+                        sr.sortingLayerName = "Default";
+                        sr.sortingOrder = 0;
+                    }
+                    else
+                    {
+                        col.enabled = false;
+                        continue;
+                    }
+                }
+
+                if (col is BoxCollider2D box && sr != null && sr.sprite != null)
+                {
+                    Bounds cb = box.bounds;
+                    Bounds sb = sr.bounds;
+                    bool misaligned = cb.max.y > sb.max.y + 0.15f
+                        || Mathf.Abs(cb.size.x - sb.size.x) > 0.25f
+                        || Mathf.Abs(cb.size.y - sb.size.y) > 0.25f
+                        || Mathf.Abs(cb.center.x - sb.center.x) > 0.15f
+                        || Mathf.Abs(cb.center.y - sb.center.y) > 0.15f;
+                    if (misaligned)
+                    {
+                        Vector3 lossy = go.transform.lossyScale;
+                        float sx = Mathf.Max(0.001f, Mathf.Abs(lossy.x));
+                        float sy = Mathf.Max(0.001f, Mathf.Abs(lossy.y));
+                        Vector3 localCenter = go.transform.InverseTransformPoint(sb.center);
+                        box.offset = new Vector2(localCenter.x, localCenter.y);
+                        box.size = new Vector2(sb.size.x / sx, sb.size.y / sy);
+                        Physics2D.SyncTransforms();
+                        Debug.Log($"[ColliderAudit][Caso B] Resynced BoxCollider2D on {go.name} to SpriteRenderer bounds={sb}.");
+                    }
+                }
             }
         }
 
