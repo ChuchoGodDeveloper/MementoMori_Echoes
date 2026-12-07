@@ -29,6 +29,8 @@ namespace MementoMori.Core
         public DialogueUIController DialogueController { get; private set; }
         public PauseSettingsUIController PauseSettingsController { get; private set; }
         public EndingScreenController EndingController => endingController;
+        public CombatFeedbackCoordinator FeedbackCoordinator { get; private set; }
+        public RuntimeUiOverlayBuilder UiOverlayBuilder { get; private set; }
 
         private void Awake()
         {
@@ -73,7 +75,8 @@ namespace MementoMori.Core
             PlayerStats stats = playerGo.GetComponent<PlayerStats>();
             stats?.InitStats();
             playerCtrl.EnsureComponents();
-            playerGo.GetComponent<PlayerCombat>()?.EnsureComponents();
+            PlayerCombat combat = playerGo.GetComponent<PlayerCombat>();
+            combat?.EnsureComponents();
 
             MapTracker = GetOrAdd<WorldMapTracker>(gameObject);
             string sceneName = gameObject.scene.IsValid() ? gameObject.scene.name : string.Empty;
@@ -104,6 +107,20 @@ namespace MementoMori.Core
             PauseSettingsController.BindInputReader(InputReader);
 
             endingController = FindOrAddUiController<EndingScreenController>();
+
+            DialogueController.TextSpeedMultiplier = PauseSettingsController.Accessibility.TextSpeedMultiplier;
+
+            UiOverlayBuilder = GetOrAdd<RuntimeUiOverlayBuilder>(gameObject);
+            UiOverlayBuilder.BuildOrBind(
+                HudController,
+                LanternMenuController,
+                WorldMapController,
+                DialogueController,
+                PauseSettingsController,
+                endingController);
+
+            FeedbackCoordinator = GetOrAdd<CombatFeedbackCoordinator>(gameObject);
+            FeedbackCoordinator.Bind(stats, combat, PauseSettingsController);
 
             BossBase modularBoss = FindAnyObjectByType<BossBase>(FindObjectsInactive.Include);
             if (modularBoss != null)

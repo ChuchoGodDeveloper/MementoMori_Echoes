@@ -209,6 +209,9 @@ namespace MementoMori.Enemies
                 }
             }
 
+            VFXManager.Instance?.SpawnShadowExplosion(transform.position, blastRadius);
+            AudioManager.Instance?.PlayExplosion();
+            CameraFollow2D.Instance?.TriggerShake(0.12f, 0.22f);
             OnDetonated?.Invoke(this, transform.position);
             Die();
         }

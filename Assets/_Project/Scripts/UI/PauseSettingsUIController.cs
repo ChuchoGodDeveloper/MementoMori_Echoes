@@ -76,6 +76,14 @@ namespace MementoMori.UI
 
         public event Action<PauseSettingsUIController> OnSettingsChanged;
 
+        public void BindRuntimeViews(GameObject root, Text bindingsSummary)
+        {
+            if (root != null) panelRoot = root;
+            if (bindingsSummary != null) bindingsSummaryText = bindingsSummary;
+            if (panelRoot != null) panelRoot.SetActive(IsOpen);
+            RefreshViews();
+        }
+
         private void Awake()
         {
             Accessibility.LoadFromPrefs();

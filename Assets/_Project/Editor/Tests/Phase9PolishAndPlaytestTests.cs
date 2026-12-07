@@ -1,0 +1,794 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using MementoMori.Combat;
+using MementoMori.Core;
+using MementoMori.Echoes;
+using MementoMori.EditorTools;
+using MementoMori.Enemies;
+using MementoMori.Environment;
+using MementoMori.Narrative;
+using MementoMori.Persistence;
+using MementoMori.Player;
+using MementoMori.UI;
+using MementoMori.World;
+
+namespace MementoMori.Testing
+{
+    [TestFixture]
+    public class Phase9PolishAndPlaytestTests
+    {
+        private static readonly string[] PlayableScenes =
+        {
+            WorldPopulationBuilder.SceneForest,
+            WorldPopulationBuilder.SceneCaverns,
+            WorldPopulationBuilder.SceneTower
+        };
+
+        [OneTimeSetUp]
+        public void OneTimeSetUp()
+        {
+            WorldPopulationBuilder.PopulateAllScenes();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            EnemyBase.HighContrastTelegraphs = false;
+        }
+
+        [Test]
+        public void CameraFollow2D_ScreenShakeMultiplierZero_DisablesShake()
+        {
+            GameObject go = new GameObject("TestCam");
+            try
+            {
+                CameraFollow2D cam = go.AddComponent<CameraFollow2D>();
+                cam.ScreenShakeMultiplier = 0f;
+                cam.TriggerShake(0.25f, 0.5f);
+                cam.TriggerDirectionalShake(0.25f, 0.5f, Vector2.right);
+
+                Assert.AreEqual(0f, cam.ActiveShakeTimer);
+                Assert.AreEqual(0f, cam.ActiveShakeMagnitude);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CameraFollow2D_BindAccessibility_ScalesShakeByIntensity()
+        {
+            GameObject go = new GameObject("TestCam");
+            try
+            {
+                CameraFollow2D cam = go.AddComponent<CameraFollow2D>();
+                var settings = new AccessibilitySettings { ScreenShakeIntensity = 1.5f };
+                cam.BindAccessibility(settings);
+                cam.TriggerShake(0.2f, 0.4f);
+
+                Assert.AreEqual(0.2f, cam.ActiveShakeTimer, 0.001f);
+                Assert.AreEqual(0.6f, cam.ActiveShakeMagnitude, 0.001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void EnemyBase_HighContrastTelegraphs_AmplifiesScaleAndColor()
+        {
+            GameObject go = new GameObject("TestEnemy");
+            try
+            {
+                go.AddComponent<BoxCollider2D>();
+                go.AddComponent<Rigidbody2D>();
+                go.AddComponent<SpriteRenderer>();
+                ShadowSentinel enemy = go.AddComponent<ShadowSentinel>();
+
+                EnemyBase.HighContrastTelegraphs = false;
+                float normalScale = enemy.GetTelegraphScaleMultiplier();
+                Color normalColor = enemy.GetTelegraphColor();
+
+                EnemyBase.HighContrastTelegraphs = true;
+                float hcScale = enemy.GetTelegraphScaleMultiplier();
+                Color hcColor = enemy.GetTelegraphColor();
+                enemy.ApplyTelegraphVisual(true);
+
+                Assert.Greater(hcScale, normalScale);
+                Assert.AreNotEqual(normalColor, hcColor);
+                Assert.AreEqual(hcColor, enemy.GetComponent<SpriteRenderer>().color);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CombatFeedbackCoordinator_HandlesAllEventsSafelyWithoutManagers()
+        {
+            GameObject root = new GameObject("TestFeedbackRoot");
+            try
+            {
+                PlayerStats stats = root.AddComponent<PlayerStats>();
+                stats.InitStats();
+                PostureSystem posture = stats.Posture ?? root.AddComponent<PostureSystem>();
+                PlayerCombat combat = root.AddComponent<PlayerCombat>();
+                PauseSettingsUIController settings = root.AddComponent<PauseSettingsUIController>();
+                CombatFeedbackCoordinator coordinator = root.AddComponent<CombatFeedbackCoordinator>();
+
+                coordinator.Bind(stats, combat, settings);
+                int before = coordinator.FeedbackEventsTriggered;
+
+                coordinator.TriggerGuardBreakHitstop(CombatFeedbackCoordinator.GuardBreakHitstopDuration);
+                Assert.AreEqual(before + 1, coordinator.FeedbackEventsTriggered);
+                Assert.AreEqual(CombatFeedbackCoordinator.GuardBreakHitstopDuration, coordinator.LastHitstopDuration, 0.0001f);
+
+                settings.SetHighContrastTelegraphs(true);
+                Assert.IsTrue(EnemyBase.HighContrastTelegraphs);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void AudioManager_AndVFXManager_NewMethodsAreSafeInEditMode()
+        {
+            GameObject go = new GameObject("TestManagers");
+            try
+            {
+                AudioManager audio = go.AddComponent<AudioManager>();
+                VFXManager vfx = go.AddComponent<VFXManager>();
+
+                Assert.DoesNotThrow(() =>
+                {
+                    audio.PlayHealStart();
+                    audio.PlayHealComplete();
+                    audio.PlayHealInterrupt();
+                    audio.PlayPostureBreak();
+                    audio.PlayMemoryRend();
+                    audio.PlayExplosion();
+
+                    vfx.SpawnHealChannelAura(Vector3.zero);
+                    vfx.SpawnHealCompleteFlash(Vector3.zero);
+                    vfx.SpawnHealInterruptScatter(Vector3.zero);
+                    vfx.SpawnPostureBreakSparks(Vector3.zero);
+                    vfx.SpawnMemoryRendWave(Vector3.zero, Vector2.right);
+                    vfx.SpawnShadowExplosion(Vector3.zero, 2.5f);
+                });
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void WispKamikaze_AndShadowBomb_DetonateSafelyWithoutManagers()
+        {
+            GameObject wispGo = new GameObject("TestWisp");
+            GameObject bombGo = new GameObject("TestBomb");
+            try
+            {
+                wispGo.AddComponent<BoxCollider2D>();
+                wispGo.AddComponent<Rigidbody2D>();
+                WispKamikaze wisp = wispGo.AddComponent<WispKamikaze>();
+                wisp.EnsureInitialized();
+
+                bombGo.AddComponent<CircleCollider2D>();
+                bombGo.AddComponent<Rigidbody2D>();
+                ShadowBombProjectile bomb = bombGo.AddComponent<ShadowBombProjectile>();
+                bomb.Initialize(Vector2.right, 15f, 2f, 1f);
+
+                Assert.DoesNotThrow(() => wisp.Detonate());
+                Assert.IsTrue(wisp.HasDetonated);
+
+                Assert.DoesNotThrow(() => bomb.Explode());
+                Assert.IsTrue(bomb.HasExploded);
+            }
+            finally
+            {
+                if (wispGo != null) Object.DestroyImmediate(wispGo);
+                if (bombGo != null) Object.DestroyImmediate(bombGo);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_BuildsAllSixPanelsAndIsIdempotent()
+        {
+            GameObject root = new GameObject("TestUiRoot");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                Assert.IsTrue(builder.IsBuilt);
+                Assert.IsNotNull(builder.OverlayCanvas);
+                Assert.AreEqual(RenderMode.ScreenSpaceOverlay, builder.OverlayCanvas.renderMode);
+                Assert.IsNotNull(builder.OverlayCanvas.GetComponent<CanvasScaler>());
+                Assert.IsNotNull(builder.OverlayCanvas.GetComponent<GraphicRaycaster>());
+                Assert.IsNotNull(builder.HudPanelRoot);
+                Assert.IsNotNull(builder.LanternPanelRoot);
+                Assert.IsNotNull(builder.MapPanelRoot);
+                Assert.IsNotNull(builder.DialoguePanelRoot);
+                Assert.IsNotNull(builder.PausePanelRoot);
+                Assert.IsNotNull(builder.EndingPanelRoot);
+
+                Canvas firstCanvas = builder.OverlayCanvas;
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+                Assert.AreSame(firstCanvas, builder.OverlayCanvas);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_PanelVisibilityTracksControllerState()
+        {
+            GameObject root = new GameObject("TestUiVisibility");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                map.OpenMap();
+                Assert.IsTrue(builder.MapPanelRoot.activeSelf);
+                map.CloseMap();
+                Assert.IsFalse(builder.MapPanelRoot.activeSelf);
+
+                pause.OpenSettings();
+                Assert.IsTrue(builder.PausePanelRoot.activeSelf);
+                pause.CloseSettings();
+                Assert.IsFalse(builder.PausePanelRoot.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_PauseButtons_SwitchControlProfileAndAccessibility()
+        {
+            GameObject root = new GameObject("TestPauseButtons");
+            try
+            {
+                var reader = root.AddComponent<PlayerInputReader>();
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                pause.BindInputReader(reader);
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                Button btn2H = builder.PausePanelRoot.transform.Find("Btn_2H").GetComponent<Button>();
+                Button btnPad = builder.PausePanelRoot.transform.Find("Btn_Pad").GetComponent<Button>();
+                Button btnContrast = builder.PausePanelRoot.transform.Find("Btn_Contrast").GetComponent<Button>();
+                Button btnShake = builder.PausePanelRoot.transform.Find("Btn_Shake").GetComponent<Button>();
+
+                btn2H.onClick.Invoke();
+                Assert.AreEqual(ControlProfile.TwoHandedKeyboard, reader.ActiveProfile);
+
+                btnPad.onClick.Invoke();
+                Assert.AreEqual(ControlProfile.Gamepad, reader.ActiveProfile);
+
+                bool prevContrast = pause.Accessibility.HighContrastTelegraphs;
+                btnContrast.onClick.Invoke();
+                Assert.AreEqual(!prevContrast, pause.Accessibility.HighContrastTelegraphs);
+
+                btnShake.onClick.Invoke();
+                Assert.AreEqual(0f, pause.Accessibility.ScreenShakeIntensity, 0.01f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_Bootstrapper_WiresUiOverlayBuilderAndFeedbackCoordinator(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            Assert.IsNotNull(bootstrapper.UiOverlayBuilder, $"{scenePath}: UiOverlayBuilder not wired.");
+            Assert.IsTrue(bootstrapper.UiOverlayBuilder.IsBuilt, $"{scenePath}: UiOverlayBuilder not built.");
+            Assert.IsNotNull(bootstrapper.FeedbackCoordinator, $"{scenePath}: FeedbackCoordinator not wired.");
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_SpawnPoints_DoNotOverlapHazardsOrSolidGround(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            SceneSpawnPoint[] spawns = Object.FindObjectsByType<SceneSpawnPoint>(FindObjectsInactive.Include);
+            ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
+            SpikeTrap[] spikes = Object.FindObjectsByType<SpikeTrap>(FindObjectsInactive.Include);
+
+            foreach (SceneSpawnPoint spawn in spawns)
+            {
+                Vector2 pos = spawn.transform.position;
+                foreach (ToxicMist mist in mists)
+                {
+                    Collider2D col = mist.GetComponent<Collider2D>();
+                    if (col != null)
+                    {
+                        Assert.IsFalse(col.bounds.Contains(pos), $"{scenePath}: Spawn {spawn.name} overlaps {mist.name}.");
+                    }
+                }
+
+                foreach (SpikeTrap spike in spikes)
+                {
+                    Collider2D col = spike.GetComponent<Collider2D>();
+                    if (col != null)
+                    {
+                        Assert.IsFalse(col.bounds.Contains(pos), $"{scenePath}: Spawn {spawn.name} overlaps {spike.name}.");
+                    }
+                }
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_ExpansionRelics_HaveFloorBelowAndAvoidHazards(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject expansion = GameObject.Find(WorldPopulationBuilder.ExpansionRootName);
+            Assert.IsNotNull(expansion);
+
+            RelicPickup[] relics = expansion.GetComponentsInChildren<RelicPickup>(true);
+            ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
+            Collider2D[] allColliders = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Include);
+
+            foreach (RelicPickup relic in relics)
+            {
+                Vector2 pos = relic.transform.position;
+                foreach (ToxicMist mist in mists)
+                {
+                    Collider2D mistCol = mist.GetComponent<Collider2D>();
+                    if (mistCol != null)
+                    {
+                        Assert.IsFalse(mistCol.bounds.Contains(pos), $"{scenePath}: Relic {relic.name} inside ToxicMist.");
+                    }
+                }
+
+                bool hasReachableFloor = false;
+                foreach (Collider2D col in allColliders)
+                {
+                    if (col == null || col.isTrigger) continue;
+                    if (col.GetComponent<EnemyBase>() != null || col.GetComponent<PlayerController2D>() != null) continue;
+                    Bounds b = col.bounds;
+                    if (pos.x >= b.min.x - 1.5f && pos.x <= b.max.x + 1.5f && b.max.y <= pos.y + 0.5f && (pos.y - b.max.y) <= 5.5f)
+                    {
+                        hasReachableFloor = true;
+                        break;
+                    }
+                }
+
+                Assert.IsTrue(hasReachableFloor, $"{scenePath}: Relic {relic.name} at {pos} has no reachable solid floor within 5.5u below.");
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_ExpansionGroundedEnemies_HaveFloorBelow(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject expansion = GameObject.Find(WorldPopulationBuilder.ExpansionRootName);
+            Assert.IsNotNull(expansion);
+
+            EnemyBase[] enemies = expansion.GetComponentsInChildren<EnemyBase>(true);
+            Collider2D[] allColliders = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Include);
+
+            foreach (EnemyBase enemy in enemies)
+            {
+                Rigidbody2D rb = enemy.GetComponent<Rigidbody2D>();
+                if (rb != null && rb.gravityScale <= 0.01f) continue; // flying enemy
+
+                Vector2 pos = enemy.transform.position;
+                bool hasFloor = false;
+                foreach (Collider2D col in allColliders)
+                {
+                    if (col == null || col.isTrigger) continue;
+                    if (col.GetComponent<EnemyBase>() != null || col.GetComponent<PlayerController2D>() != null) continue;
+                    Bounds b = col.bounds;
+                    if (pos.x >= b.min.x - 1.5f && pos.x <= b.max.x + 1.5f && b.max.y <= pos.y + 0.5f && (pos.y - b.max.y) <= 4.5f)
+                    {
+                        hasFloor = true;
+                        break;
+                    }
+                }
+
+                Assert.IsTrue(hasFloor, $"{scenePath}: Grounded enemy {enemy.name} at {pos} has no floor within 4.5u below.");
+            }
+        }
+
+        [Test]
+        public void EndToEndPlaytest_ProgressionEchoesMapDialogueAndSaveReload()
+        {
+            GameObject root = new GameObject("TestPlaytestFlow");
+            try
+            {
+                var state = new ProgressionState();
+                state.UnlockAbility(AbilityId.Dash);
+                state.UnlockAbility(AbilityId.LightOrb);
+                state.UnlockAbility(AbilityId.DoubleJump);
+                state.UnlockAbility(AbilityId.MemoryRend);
+                state.UnlockEcho(EchoCatalog.BleedingCrystalId);
+                state.CollectFragment("frag_playtest_1");
+
+                var loadout = root.AddComponent<EchoLoadoutController>();
+                loadout.Initialize(state, EchoCatalog.GetById);
+
+                var lanternGo = new GameObject("PlaytestLantern");
+                lanternGo.transform.SetParent(root.transform, false);
+                lanternGo.AddComponent<BoxCollider2D>().isTrigger = true;
+                var lantern = lanternGo.AddComponent<BlueLantern>();
+
+                var lanternMenu = root.AddComponent<LanternEchoMenuController>();
+                lanternMenu.BindLantern(lantern, state, loadout);
+                Assert.IsTrue(state.EquipEcho(EchoCatalog.BleedingCrystalId));
+                lanternMenu.Refresh();
+                Assert.AreEqual(1, state.EquippedEchoIds.Count);
+
+                var registry = WorldMapRegistry.CreateDefault();
+                var mapUi = root.AddComponent<WorldMapUIController>();
+                mapUi.Initialize(registry, state);
+                foreach (RoomMetadata room in registry.AllRooms)
+                {
+                    state.MarkRoomVisited(room.RoomId);
+                }
+                mapUi.Refresh();
+                Assert.Greater(mapUi.DiscoveryPercentage, 0f);
+
+                var dialogueUi = root.AddComponent<DialogueUIController>();
+                Assert.IsTrue(dialogueUi.StartDialogue(GuardianDialogueFactory.CreateGuardianTree(), state));
+                dialogueUi.CloseDialogue();
+
+                state.MarkBossDefeated(EndingResolver.PrimevalEchoBossId);
+                state.MarkBossDefeated(EndingResolver.GreaterShadowBossId);
+
+                var endingUi = root.AddComponent<EndingScreenController>();
+                Assert.IsTrue(endingUi.ShowEnding(state, registry));
+                Assert.AreEqual(EndingId.Ending3_EchoTranscended, endingUi.ResolvedEnding.Ending);
+
+                SaveData saveData = state.ToSaveData();
+                string json = SaveSerializer.Serialize(saveData);
+                Assert.IsTrue(SaveSerializer.TryDeserialize(json, out SaveData reloaded, out _));
+                var restoredState = new ProgressionState();
+                restoredState.LoadFrom(reloaded);
+
+                Assert.IsTrue(restoredState.HasAbility(AbilityId.MemoryRend));
+                Assert.IsTrue(restoredState.IsBossDefeated(EndingResolver.GreaterShadowBossId));
+                Assert.IsTrue(restoredState.EquippedEchoIds.Contains(EchoCatalog.BleedingCrystalId));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_ExpansionSpawnPoints_HaveValidIds(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject expansion = GameObject.Find(WorldPopulationBuilder.ExpansionRootName);
+            Assert.IsNotNull(expansion);
+            SceneSpawnPoint[] spawns = expansion.GetComponentsInChildren<SceneSpawnPoint>(true);
+            Assert.GreaterOrEqual(spawns.Length, 2);
+            foreach (SceneSpawnPoint spawn in spawns)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(spawn.SpawnPointId), $"{scenePath}: Empty SpawnPointId on {spawn.name}");
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_ExpansionEnemies_DoNotOverlapToxicMist(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject expansion = GameObject.Find(WorldPopulationBuilder.ExpansionRootName);
+            Assert.IsNotNull(expansion);
+            EnemyBase[] enemies = expansion.GetComponentsInChildren<EnemyBase>(true);
+            ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
+            foreach (EnemyBase enemy in enemies)
+            {
+                Vector2 pos = enemy.transform.position;
+                foreach (ToxicMist mist in mists)
+                {
+                    Collider2D col = mist.GetComponent<Collider2D>();
+                    if (col != null)
+                    {
+                        Assert.IsFalse(col.bounds.Contains(pos), $"{scenePath}: Enemy {enemy.name} overlaps {mist.name}.");
+                    }
+                }
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_UiOverlay_HasInteractiveButtonsInPanels(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            var ui = bootstrapper.UiOverlayBuilder;
+            Assert.GreaterOrEqual(ui.LanternPanelRoot.GetComponentsInChildren<Button>(true).Length, 3);
+            Assert.GreaterOrEqual(ui.MapPanelRoot.GetComponentsInChildren<Button>(true).Length, 5);
+            Assert.GreaterOrEqual(ui.DialoguePanelRoot.GetComponentsInChildren<Button>(true).Length, 3);
+            Assert.GreaterOrEqual(ui.PausePanelRoot.GetComponentsInChildren<Button>(true).Length, 5);
+            Assert.GreaterOrEqual(ui.EndingPanelRoot.GetComponentsInChildren<Button>(true).Length, 2);
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_LanternMenu_BindsToSceneLantern(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            Assert.IsNotNull(bootstrapper.LanternMenuController);
+            Assert.GreaterOrEqual(bootstrapper.LanternMenuController.MaxSlots, 3);
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_DialogueController_SyncsTextSpeedFromAccessibility(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            Assert.AreEqual(
+                bootstrapper.PauseSettingsController.Accessibility.TextSpeedMultiplier,
+                bootstrapper.DialogueController.TextSpeedMultiplier,
+                0.001f);
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_MapFilterButtons_FilterByBiome()
+        {
+            GameObject root = new GameObject("TestMapButtons");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                map.Initialize(WorldMapRegistry.CreateDefault(), new ProgressionState());
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                builder.MapPanelRoot.transform.Find("Btn_Forest").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual(BiomeFilter.BosqueDelOlvido, map.ActiveFilter);
+
+                builder.MapPanelRoot.transform.Find("Btn_Caverns").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual(BiomeFilter.CavernasDelLamento, map.ActiveFilter);
+
+                builder.MapPanelRoot.transform.Find("Btn_Tower").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual(BiomeFilter.TorreonDelJuicio, map.ActiveFilter);
+
+                builder.MapPanelRoot.transform.Find("Btn_All").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual(BiomeFilter.All, map.ActiveFilter);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_DialogueButtons_AdvanceAndClose()
+        {
+            GameObject root = new GameObject("TestDialogueButtons");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+                dialogue.StartDialogue(GuardianDialogueFactory.CreateGuardianTree(), new ProgressionState());
+                Assert.IsTrue(dialogue.IsOpen);
+
+                builder.DialoguePanelRoot.transform.Find("Btn_Choice3").GetComponent<Button>().onClick.Invoke();
+                Assert.IsFalse(dialogue.IsOpen);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_EndingButtons_ContinueExploringClosesPanel()
+        {
+            GameObject root = new GameObject("TestEndingButtons");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+                var state = new ProgressionState();
+                state.MarkBossDefeated(EndingResolver.GreaterShadowBossId);
+                ending.ShowEnding(state);
+                Assert.IsTrue(ending.IsOpen);
+
+                builder.EndingPanelRoot.transform.Find("Btn_Continue").GetComponent<Button>().onClick.Invoke();
+                Assert.IsFalse(ending.IsOpen);
+                Assert.IsFalse(builder.EndingPanelRoot.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_LanternButtons_ExpandSlotAndClose()
+        {
+            GameObject root = new GameObject("TestLanternButtons");
+            try
+            {
+                var state = new ProgressionState();
+                state.CollectFragment("f1");
+                state.CollectFragment("f2");
+                state.CollectFragment("f3");
+
+                var loadout = root.AddComponent<EchoLoadoutController>();
+                loadout.Initialize(state, EchoCatalog.GetById);
+
+                var lanternGo = new GameObject("L");
+                lanternGo.transform.SetParent(root.transform, false);
+                lanternGo.AddComponent<BoxCollider2D>().isTrigger = true;
+                var blueLantern = lanternGo.AddComponent<BlueLantern>();
+
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                lantern.BindLantern(blueLantern, state, loadout);
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                int beforeSlots = state.MaxEchoSlots;
+                builder.LanternPanelRoot.transform.Find("Btn_ExpandSlot").GetComponent<Button>().onClick.Invoke();
+                Assert.GreaterOrEqual(state.MaxEchoSlots, beforeSlots);
+
+                builder.LanternPanelRoot.transform.Find("Btn_CloseLantern").GetComponent<Button>().onClick.Invoke();
+                Assert.IsFalse(lantern.IsOpen);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void CombatFeedbackCoordinator_HealEvents_TriggerWithoutException()
+        {
+            GameObject root = new GameObject("TestHealFeedback");
+            try
+            {
+                var stats = root.AddComponent<PlayerStats>();
+                stats.InitStats();
+                stats.TakeDamage(40f, Vector2.left);
+                var combat = root.AddComponent<PlayerCombat>();
+                var coordinator = root.AddComponent<CombatFeedbackCoordinator>();
+                coordinator.Bind(stats, combat);
+
+                int before = coordinator.FeedbackEventsTriggered;
+                Assert.IsTrue(stats.TryStartTacticalHeal(true, false, false));
+                Assert.Greater(coordinator.FeedbackEventsTriggered, before);
+
+                stats.InterruptTacticalHeal();
+                Assert.Greater(coordinator.FeedbackEventsTriggered, before + 1);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void CombatFeedbackCoordinator_PostureBreakEvent_SetsHitstop()
+        {
+            GameObject root = new GameObject("TestPostureFeedback");
+            try
+            {
+                var posture = root.AddComponent<PostureSystem>();
+                var stats = root.AddComponent<PlayerStats>();
+                stats.InitStats();
+                var combat = root.AddComponent<PlayerCombat>();
+                var coordinator = root.AddComponent<CombatFeedbackCoordinator>();
+                coordinator.Bind(stats, combat);
+
+                posture.AddPostureDamage(posture.MaxPosture + 10f);
+                Assert.AreEqual(CombatFeedbackCoordinator.GuardBreakHitstopDuration, coordinator.LastHitstopDuration, 0.0001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void AccessibilitySettings_ClampsValuesWithinBounds()
+        {
+            var settings = new AccessibilitySettings();
+            settings.ScreenShakeIntensity = -5f;
+            Assert.AreEqual(0f, settings.ScreenShakeIntensity);
+
+            settings.ScreenShakeIntensity = 10f;
+            Assert.AreEqual(1.5f, settings.ScreenShakeIntensity);
+
+            settings.TextSpeedMultiplier = 0.1f;
+            Assert.AreEqual(0.5f, settings.TextSpeedMultiplier);
+
+            settings.TextSpeedMultiplier = 5f;
+            Assert.AreEqual(2.0f, settings.TextSpeedMultiplier);
+        }
+
+        [Test]
+        public void EndToEndPlaytest_Ending1_And_Ending2_ResolveCorrectly()
+        {
+            var state1 = new ProgressionState();
+            state1.MarkBossDefeated(EndingResolver.GreaterShadowBossId);
+            Assert.AreEqual(EndingId.Ending1_CycleOfOblivion, EndingResolver.Resolve(state1).Ending);
+
+            var state2 = new ProgressionState();
+            state2.MarkBossDefeated(EndingResolver.GreaterShadowBossId);
+            state2.CollectFragment("f1");
+            state2.CollectFragment("f2");
+            state2.CollectFragment("f3");
+            state2.SetNarrativeFlag(GuardianDialogueFactory.FlagGuardianTruth);
+            Assert.AreEqual(EndingId.Ending2_DawnOfMemory, EndingResolver.Resolve(state2).Ending);
+        }
+    }
+}
+#endif

@@ -15,6 +15,12 @@ namespace MementoMori.Core
         private AudioClip damageClip;
         private AudioClip chimeClip;
         private AudioClip victoryClip;
+        private AudioClip healStartClip;
+        private AudioClip healCompleteClip;
+        private AudioClip healInterruptClip;
+        private AudioClip postureBreakClip;
+        private AudioClip memoryRendClip;
+        private AudioClip explosionClip;
 
         private void Awake()
         {
@@ -44,6 +50,12 @@ namespace MementoMori.Core
             damageClip = CreateSweepClip("SFX_Damage", 0.22f, 180f, 65f, true);
             chimeClip = CreateChordClip("SFX_Chime", 0.35f, new float[] { 523.25f, 659.25f, 783.99f });
             victoryClip = CreateChordClip("SFX_Victory", 0.75f, new float[] { 261.63f, 329.63f, 392.00f, 523.25f });
+            healStartClip = CreateSweepClip("SFX_HealStart", 0.25f, 320f, 480f, false);
+            healCompleteClip = CreateChordClip("SFX_HealComplete", 0.42f, new float[] { 440f, 554.37f, 659.25f });
+            healInterruptClip = CreateSweepClip("SFX_HealInterrupt", 0.14f, 420f, 140f, true);
+            postureBreakClip = CreateSweepClip("SFX_PostureBreak", 0.22f, 920f, 180f, true);
+            memoryRendClip = CreateSweepClip("SFX_MemoryRend", 0.28f, 760f, 160f, true);
+            explosionClip = CreateSweepClip("SFX_Explosion", 0.32f, 140f, 42f, true);
         }
 
         public void PlayJump() => PlayClip(jumpClip, 0.8f);
@@ -54,6 +66,12 @@ namespace MementoMori.Core
         public void PlayDamage() => PlayClip(damageClip, 1.0f);
         public void PlayCheckpointOrFragment() => PlayClip(chimeClip, 0.9f);
         public void PlayBossDefeated() => PlayClip(victoryClip, 1.0f);
+        public void PlayHealStart() => PlayClip(healStartClip, 0.65f);
+        public void PlayHealComplete() => PlayClip(healCompleteClip, 0.9f);
+        public void PlayHealInterrupt() => PlayClip(healInterruptClip, 0.85f);
+        public void PlayPostureBreak() => PlayClip(postureBreakClip, 1.0f);
+        public void PlayMemoryRend() => PlayClip(memoryRendClip, 0.95f);
+        public void PlayExplosion() => PlayClip(explosionClip, 1.0f);
 
         private void PlayClip(AudioClip clip, float volumeScale)
         {
