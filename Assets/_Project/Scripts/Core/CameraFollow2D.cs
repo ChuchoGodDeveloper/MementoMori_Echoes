@@ -1,5 +1,6 @@
 using UnityEngine;
 using MementoMori.Player;
+using MementoMori.UI;
 
 namespace MementoMori.Core
 {
@@ -21,6 +22,17 @@ namespace MementoMori.Core
         private PlayerController2D playerController;
         private float shakeTimer = 0f;
         private float shakeMagnitude = 0f;
+        private float screenShakeMultiplier = 1f;
+        private AccessibilitySettings boundAccessibility;
+
+        public float ScreenShakeMultiplier
+        {
+            get => boundAccessibility != null ? boundAccessibility.ScreenShakeIntensity : screenShakeMultiplier;
+            set => screenShakeMultiplier = Mathf.Clamp(float.IsNaN(value) ? 1f : value, 0f, 1.5f);
+        }
+
+        public float ActiveShakeTimer => shakeTimer;
+        public float ActiveShakeMagnitude => shakeMagnitude;
 
         private void Awake()
         {
@@ -47,11 +59,22 @@ namespace MementoMori.Core
             useBounds = true;
         }
 
+        public void BindAccessibility(AccessibilitySettings settings)
+        {
+            boundAccessibility = settings;
+        }
+
         public void TriggerShake(float duration, float magnitude)
         {
-            if (duration <= 0f || magnitude <= 0f) return;
+            float mult = ScreenShakeMultiplier;
+            if (mult <= 0.001f || duration <= 0f || magnitude <= 0f) return;
             shakeTimer = Mathf.Max(shakeTimer, duration);
-            shakeMagnitude = Mathf.Max(shakeMagnitude, magnitude);
+            shakeMagnitude = Mathf.Max(shakeMagnitude, magnitude * mult);
+        }
+
+        public void TriggerDirectionalShake(float duration, float magnitude, Vector2 direction)
+        {
+            TriggerShake(duration, magnitude);
         }
 
         private void Start()

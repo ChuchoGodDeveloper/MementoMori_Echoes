@@ -58,22 +58,22 @@ namespace MementoMori.EditorTools
 
             EnsureBootstrapper(root);
 
-            CreateSpawnPoint(root, "Spawn_Forest_West", "forest_west_entry", new Vector3(-6f, 2f, 0f), 1f);
-            CreateSpawnPoint(root, "Spawn_Forest_East", "forest_east_exit", new Vector3(110f, 2f, 0f), -1f);
+            CreateSpawnPoint(root, "Spawn_Forest_West", "forest_west_entry", new Vector3(-14f, 1.2f, 0f), 1f);
+            CreateSpawnPoint(root, "Spawn_Forest_East", "forest_east_exit", new Vector3(110f, 2.2f, 0f), -1f);
 
-            CreateRoomZone(root, "RoomZone_Bosque_Claro", "bosque_claro_inicial", "Claro del Olvido", new Vector3(12f, 4f, 0f), new Vector2(24f, 12f));
-            CreateRoomZone(root, "RoomZone_Bosque_Senda", "bosque_senda_ecos", "Senda de los Ecos", new Vector3(65f, 4f, 0f), new Vector2(28f, 12f));
+            CreateRoomZone(root, "RoomZone_Bosque_Claro", "bosque_claro_inicial", "Claro del Olvido", new Vector3(-4f, 2f, 0f), new Vector2(24f, 12f));
+            CreateRoomZone(root, "RoomZone_Bosque_Senda", "bosque_senda_ecos", "Senda de los Ecos", new Vector3(54f, 3f, 0f), new Vector2(28f, 12f));
 
-            CreateAbilityRelic(root, "Relic_Ability_Dash", AbilityId.Dash, "relic_ability_dash", new Vector3(24f, 3.5f, 0f));
-            CreateAbilityRelic(root, "Relic_Ability_LightOrb", AbilityId.LightOrb, "relic_ability_light_orb", new Vector3(54f, 5f, 0f));
-            CreateEchoRelic(root, "Relic_Echo_BleedingCrystal", EchoCatalog.BleedingCrystalId, "relic_echo_bleeding_crystal", new Vector3(40f, 4f, 0f));
+            CreateAbilityRelic(root, "Relic_Ability_Dash", AbilityId.Dash, "relic_ability_dash", new Vector3(-10f, 1.5f, 0f));
+            CreateAbilityRelic(root, "Relic_Ability_LightOrb", AbilityId.LightOrb, "relic_ability_light_orb", new Vector3(51f, 2.6f, 0f));
+            CreateEchoRelic(root, "Relic_Echo_BleedingCrystal", EchoCatalog.BleedingCrystalId, "relic_echo_bleeding_crystal", new Vector3(103f, 2.6f, 0f));
 
-            CreateEnemy<WispKamikaze>(root, "Enemy_WispKamikaze_Forest", new Vector3(32f, 4.5f, 0f), flying: true);
-            CreateEnemy<OblivionMimic>(root, "Enemy_OblivionMimic_Forest", new Vector3(48f, 2f, 0f), flying: false);
-            GameObject eliteSentinel = CreateEnemy<ShadowSentinel>(root, "Enemy_Elite_ShadowSentinel_Forest", new Vector3(62f, 2f, 0f), flying: false);
+            CreateEnemy<WispKamikaze>(root, "Enemy_WispKamikaze_Forest", new Vector3(45f, 4.0f, 0f), flying: true);
+            CreateEnemy<OblivionMimic>(root, "Enemy_OblivionMimic_Forest", new Vector3(47f, 2.5f, 0f), flying: false);
+            GameObject eliteSentinel = CreateEnemy<ShadowSentinel>(root, "Enemy_Elite_ShadowSentinel_Forest", new Vector3(104f, 2.5f, 0f), flying: false);
             ApplyElite(eliteSentinel, EliteAffix.Frenzied, EliteAffix.ShadowAegis);
 
-            CreateEnemy<ThresholdCaptainBoss>(root, "Boss_ThresholdCaptain", new Vector3(84f, 2.5f, 0f), flying: false, size: new Vector2(1.8f, 2.6f));
+            CreateEnemy<ThresholdCaptainBoss>(root, "Boss_ThresholdCaptain", new Vector3(108f, 2.8f, 0f), flying: false, size: new Vector2(1.8f, 2.6f));
 
             EditorSceneManager.SaveScene(scene);
         }
@@ -85,22 +85,22 @@ namespace MementoMori.EditorTools
 
             EnsureBootstrapper(root);
 
-            CreateSpawnPoint(root, "Spawn_Caverns_West", "caverns_west_entry", new Vector3(-4f, 2f, 0f), 1f);
-            CreateSpawnPoint(root, "Spawn_Caverns_East", "caverns_east_exit", new Vector3(115f, 2f, 0f), -1f);
+            CreateSpawnPoint(root, "Spawn_Caverns_West", "caverns_west_entry", new Vector3(-8f, 1.2f, 0f), 1f);
+            CreateSpawnPoint(root, "Spawn_Caverns_East", "caverns_east_exit", new Vector3(156f, 2.2f, 0f), -1f);
 
-            CreateRoomZone(root, "RoomZone_Cavernas_Umbral", "cavernas_umbral", "Umbral del Lamento", new Vector3(18f, 4f, 0f), new Vector2(26f, 14f));
-            CreateRoomZone(root, "RoomZone_Cavernas_Abismo", "cavernas_abismo", "Abismo Resonante", new Vector3(76f, 4f, 0f), new Vector2(30f, 14f));
+            CreateRoomZone(root, "RoomZone_Cavernas_Umbral", "cavernas_umbral", "Umbral del Lamento", new Vector3(-4f, 2f, 0f), new Vector2(26f, 14f));
+            CreateRoomZone(root, "RoomZone_Cavernas_Abismo", "cavernas_abismo", "Abismo Resonante", new Vector3(114f, 3f, 0f), new Vector2(30f, 14f));
 
-            CreateAbilityRelic(root, "Relic_Ability_DoubleJump", AbilityId.DoubleJump, "relic_ability_double_jump", new Vector3(38f, 5f, 0f));
-            CreateEchoRelic(root, "Relic_Echo_ResonantEdge", EchoCatalog.ResonantEdgeId, "relic_echo_resonant_edge", new Vector3(26f, 3f, 0f));
-            CreateEchoRelic(root, "Relic_Echo_PhantomStep", EchoCatalog.PhantomStepId, "relic_echo_phantom_step", new Vector3(68f, 4.5f, 0f));
+            CreateAbilityRelic(root, "Relic_Ability_DoubleJump", AbilityId.DoubleJump, "relic_ability_double_jump", new Vector3(116f, 2.6f, 0f));
+            CreateEchoRelic(root, "Relic_Echo_ResonantEdge", EchoCatalog.ResonantEdgeId, "relic_echo_resonant_edge", new Vector3(52f, 2.1f, 0f));
+            CreateEchoRelic(root, "Relic_Echo_PhantomStep", EchoCatalog.PhantomStepId, "relic_echo_phantom_step", new Vector3(154f, 2.6f, 0f));
 
-            CreateEnemy<AshBomber>(root, "Enemy_AshBomber_Caverns", new Vector3(30f, 2.5f, 0f), flying: false);
-            GameObject eliteWeaver = CreateEnemy<VeilWeaver>(root, "Enemy_Elite_VeilWeaver_Caverns", new Vector3(52f, 3.5f, 0f), flying: false);
+            CreateEnemy<AshBomber>(root, "Enemy_AshBomber_Caverns", new Vector3(56f, 2.2f, 0f), flying: false);
+            GameObject eliteWeaver = CreateEnemy<VeilWeaver>(root, "Enemy_Elite_VeilWeaver_Caverns", new Vector3(112f, 2.5f, 0f), flying: false);
             ApplyElite(eliteWeaver, EliteAffix.PhaseShift, EliteAffix.ToxicTrail);
-            CreateEnemy<AbyssalBrute>(root, "Enemy_AbyssalBrute_Caverns", new Vector3(64f, 2.5f, 0f), flying: false, size: new Vector2(1.6f, 2.2f));
+            CreateEnemy<AbyssalBrute>(root, "Enemy_AbyssalBrute_Caverns", new Vector3(118f, 2.5f, 0f), flying: false, size: new Vector2(1.6f, 2.2f));
 
-            CreateEnemy<AshWeaverBoss>(root, "Boss_AshWeaver", new Vector3(92f, 4f, 0f), flying: true, size: new Vector2(2.0f, 2.6f));
+            CreateEnemy<AshWeaverBoss>(root, "Boss_AshWeaver", new Vector3(152f, 3.8f, 0f), flying: true, size: new Vector2(2.0f, 2.6f));
 
             EditorSceneManager.SaveScene(scene);
         }
@@ -112,21 +112,21 @@ namespace MementoMori.EditorTools
 
             EnsureBootstrapper(root);
 
-            CreateSpawnPoint(root, "Spawn_Tower_West", "tower_west_entry", new Vector3(-4f, 2f, 0f), 1f);
-            CreateSpawnPoint(root, "Spawn_Tower_Summit", "tower_summit_entry", new Vector3(0f, 107f, 0f), 1f);
+            CreateSpawnPoint(root, "Spawn_Tower_West", "tower_west_entry", new Vector3(-8f, 1.2f, 0f), 1f);
+            CreateSpawnPoint(root, "Spawn_Tower_Summit", "tower_summit_entry", new Vector3(-2f, 107f, 0f), 1f);
 
-            CreateRoomZone(root, "RoomZone_Torreon_Atrio", "torreon_atrio", "Atrio del Juicio", new Vector3(18f, 6f, 0f), new Vector2(26f, 14f));
-            CreateRoomZone(root, "RoomZone_Torreon_Cumbre", "torreon_cumbre", "Cumbre del Olvido", new Vector3(12f, 110f, 0f), new Vector2(32f, 14f));
+            CreateRoomZone(root, "RoomZone_Torreon_Atrio", "torreon_atrio", "Atrio del Juicio", new Vector3(-4f, 4f, 0f), new Vector2(26f, 14f));
+            CreateRoomZone(root, "RoomZone_Torreon_Cumbre", "torreon_cumbre", "Cumbre del Olvido", new Vector3(4f, 109f, 0f), new Vector2(32f, 14f));
 
-            CreateAbilityRelic(root, "Relic_Ability_MemoryRend", AbilityId.MemoryRend, "relic_ability_memory_rend", new Vector3(28f, 24f, 0f));
-            CreateEchoRelic(root, "Relic_Echo_LethalRiposte", EchoCatalog.LethalRiposteId, "relic_echo_lethal_riposte", new Vector3(18f, 42f, 0f));
+            CreateAbilityRelic(root, "Relic_Ability_MemoryRend", AbilityId.MemoryRend, "relic_ability_memory_rend", new Vector3(6f, 39.6f, 0f));
+            CreateEchoRelic(root, "Relic_Echo_LethalRiposte", EchoCatalog.LethalRiposteId, "relic_echo_lethal_riposte", new Vector3(-5f, 72.1f, 0f));
 
-            CreateEnemy<CinderBroodmother>(root, "Enemy_CinderBroodmother_Tower", new Vector3(22f, 24f, 0f), flying: false, size: new Vector2(1.6f, 2.0f));
-            GameObject eliteBrute = CreateEnemy<AbyssalBrute>(root, "Enemy_Elite_AbyssalBrute_Tower", new Vector3(36f, 36f, 0f), flying: false, size: new Vector2(1.6f, 2.2f));
+            CreateEnemy<CinderBroodmother>(root, "Enemy_CinderBroodmother_Tower", new Vector3(4f, 39.8f, 0f), flying: false, size: new Vector2(1.6f, 2.0f));
+            GameObject eliteBrute = CreateEnemy<AbyssalBrute>(root, "Enemy_Elite_AbyssalBrute_Tower", new Vector3(-4f, 72.3f, 0f), flying: false, size: new Vector2(1.6f, 2.2f));
             ApplyElite(eliteBrute, EliteAffix.Vampiric, EliteAffix.Frenzied);
-            CreateEnemy<WispKamikaze>(root, "Enemy_WispKamikaze_Tower", new Vector3(26f, 52f, 0f), flying: true);
+            CreateEnemy<WispKamikaze>(root, "Enemy_WispKamikaze_Tower", new Vector3(2f, 74.5f, 0f), flying: true);
 
-            CreateEnemy<PrimevalEchoBoss>(root, "Boss_PrimevalEcho", new Vector3(44f, 64f, 0f), flying: true, size: new Vector2(2.0f, 2.8f));
+            CreateEnemy<PrimevalEchoBoss>(root, "Boss_PrimevalEcho", new Vector3(1f, 102.5f, 0f), flying: true, size: new Vector2(2.0f, 2.8f));
 
             EditorSceneManager.SaveScene(scene);
         }

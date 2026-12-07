@@ -23,12 +23,22 @@ namespace MementoMori.UI
         private bool eventsSubscribed = false;
 
         public bool IsOpen { get; private set; }
+        public float TextSpeedMultiplier { get; set; } = 1.0f;
         public string CurrentSpeaker => runner.CurrentNode != null ? runner.CurrentNode.Speaker : string.Empty;
         public string CurrentText => runner.CurrentNode != null ? runner.CurrentNode.Line : string.Empty;
         public IReadOnlyList<DialogueChoice> AvailableChoices => availableChoices;
 
         public event Action<DialogueNode> OnNodeDisplayed;
         public event Action OnDialogueClosed;
+
+        public void BindRuntimeViews(GameObject root, Text speaker, Text line)
+        {
+            if (root != null) panelRoot = root;
+            if (speaker != null) speakerText = speaker;
+            if (line != null) lineText = line;
+            if (panelRoot != null) panelRoot.SetActive(IsOpen);
+            RefreshViews();
+        }
 
         private void Awake()
         {

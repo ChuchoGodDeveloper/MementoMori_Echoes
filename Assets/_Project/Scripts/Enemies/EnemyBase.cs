@@ -122,6 +122,8 @@ namespace MementoMori.Enemies
             }
         }
 
+        public static bool HighContrastTelegraphs { get; set; } = false;
+
         protected virtual void OnDestroy()
         {
             if (postureSystem != null)
@@ -184,7 +186,40 @@ namespace MementoMori.Enemies
             float dur = duration > 0f ? duration : staggerDuration;
             Stun(dur);
             stateMachine.ChangeState(EnemyStateId.Stagger);
+            Core.VFXManager.Instance?.SpawnPostureBreakSparks(transform.position);
+            Core.AudioManager.Instance?.PlayPostureBreak();
+            Core.CameraFollow2D.Instance?.TriggerShake(0.12f, 0.22f);
             OnGuardBroken?.Invoke(this);
+        }
+
+        public Color GetTelegraphColor()
+        {
+            return HighContrastTelegraphs
+                ? new Color(1f, 0.25f, 0.95f, 1f)
+                : new Color(1f, 0.72f, 0.35f, 1f);
+        }
+
+        public float GetTelegraphScaleMultiplier()
+        {
+            return HighContrastTelegraphs ? 1.12f : 1.0f;
+        }
+
+        public void ApplyTelegraphVisual(bool active)
+        {
+            if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
+            if (spriteRenderer == null) return;
+            if (active)
+            {
+                spriteRenderer.color = GetTelegraphColor();
+            }
+            else if (eliteModifier != null && eliteModifier.IsElite)
+            {
+                spriteRenderer.color = new Color(0.85f, 0.55f, 1f, 1f);
+            }
+            else
+            {
+                spriteRenderer.color = Color.white;
+            }
         }
 
         private void HandlePostureBroken()

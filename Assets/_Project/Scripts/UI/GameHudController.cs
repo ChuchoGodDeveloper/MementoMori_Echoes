@@ -57,6 +57,25 @@ namespace MementoMori.UI
 
         public event Action<HudSnapshot> OnSnapshotUpdated;
 
+        public void BindRuntimeViews(
+            Image healthFill,
+            Image manaFill,
+            Image postureFill,
+            Image bossHealthFill,
+            Text bossName,
+            Text fragments,
+            GameObject bossRoot)
+        {
+            if (healthFill != null) healthFillImage = healthFill;
+            if (manaFill != null) manaFillImage = manaFill;
+            if (postureFill != null) postureFillImage = postureFill;
+            if (bossHealthFill != null) bossHealthFillImage = bossHealthFill;
+            if (bossName != null) bossNameText = bossName;
+            if (fragments != null) fragmentsText = fragments;
+            if (bossRoot != null) bossBarRoot = bossRoot;
+            RefreshSnapshot();
+        }
+
         private void Start()
         {
             if (playerStats == null)
