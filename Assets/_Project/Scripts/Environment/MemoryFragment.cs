@@ -1,5 +1,6 @@
 using UnityEngine;
 using MementoMori.Core;
+using MementoMori.Persistence;
 
 namespace MementoMori.Environment
 {
@@ -7,6 +8,7 @@ namespace MementoMori.Environment
     public class MemoryFragment : MonoBehaviour
     {
         [Header("Fragmento de Memoria")]
+        [SerializeField] private string fragmentId = string.Empty;
         [SerializeField] private float floatAmplitude = 0.25f;
         [SerializeField] private float floatSpeed = 2f;
         [SerializeField] private string fragmentLore = "Recuerdo del Despertar";
@@ -14,9 +16,24 @@ namespace MementoMori.Environment
 
         private Vector3 startPos;
 
+        public string FragmentId => EnsureFragmentId();
+        public bool IsCollected => isCollected;
+
+        public void SetPersistentId(string id) => fragmentId = id ?? string.Empty;
+
         private void Start()
         {
             startPos = transform.position;
+            ApplyPersistedState();
+        }
+
+        public void ApplyPersistedState()
+        {
+            if (GameSaveManager.Instance != null && GameSaveManager.Instance.State.HasCollectedFragment(FragmentId))
+            {
+                isCollected = true;
+                gameObject.SetActive(false);
+            }
         }
 
         private void Update()
@@ -38,13 +55,19 @@ namespace MementoMori.Environment
             }
         }
 
-        private void Collect()
+        public void Collect()
         {
+            if (isCollected) return;
             isCollected = true;
 
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.CollectFragment();
+            }
+            if (GameSaveManager.Instance != null)
+            {
+                GameSaveManager.Instance.State.CollectFragment(FragmentId);
+                GameSaveManager.Instance.Save();
             }
             AudioManager.Instance?.PlayCheckpointOrFragment();
 
@@ -57,7 +80,17 @@ namespace MementoMori.Environment
             SpriteRenderer sr = GetComponent<SpriteRenderer>();
             if (sr != null) sr.enabled = false;
 
-            Destroy(gameObject, 0.5f);
+            if (Application.isPlaying) Destroy(gameObject, 0.5f);
+        }
+
+        private string EnsureFragmentId()
+        {
+            if (!string.IsNullOrWhiteSpace(fragmentId)) return fragmentId;
+            string sceneName = gameObject.scene.IsValid() && !string.IsNullOrEmpty(gameObject.scene.name)
+                ? gameObject.scene.name
+                : "Runtime";
+            fragmentId = $"frag_{sceneName}_{Mathf.RoundToInt(transform.position.x * 10f)}_{Mathf.RoundToInt(transform.position.y * 10f)}";
+            return fragmentId;
         }
     }
 }

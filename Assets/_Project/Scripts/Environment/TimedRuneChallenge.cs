@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 using MementoMori.Core;
+using MementoMori.Persistence;
 
 namespace MementoMori.Environment
 {
     public class TimedRuneChallenge : MonoBehaviour
     {
         [Header("Runas Cronometradas")]
+        [SerializeField] private string challengeId = string.Empty;
         [SerializeField] private TriggerableSwitch initiatorRune;
         [SerializeField] private List<TriggerableSwitch> targetRunes = new List<TriggerableSwitch>();
         [SerializeField] private SealedDoor targetDoor;
@@ -19,10 +21,32 @@ namespace MementoMori.Environment
 
         public static TimedRuneChallenge ActiveChallenge { get; private set; }
 
+        public string ChallengeId => EnsureChallengeId();
         public bool IsActive => isActive;
         public bool IsCompleted => isCompleted;
         public float RemainingTime => remainingTime;
         public float Duration => duration;
+
+        public void SetPersistentId(string id) => challengeId = id ?? string.Empty;
+
+        private void Start()
+        {
+            ApplyPersistedState();
+        }
+
+        public void ApplyPersistedState()
+        {
+            if (GameSaveManager.Instance != null && GameSaveManager.Instance.State.IsRuneChallengeCompleted(ChallengeId))
+            {
+                isCompleted = true;
+                isActive = false;
+                if (targetDoor != null)
+                {
+                    targetDoor.SetRequiredActivations(1);
+                    targetDoor.OpenDoor();
+                }
+            }
+        }
 
         public void Configure(TriggerableSwitch initiator, TriggerableSwitch[] targets, SealedDoor door, float challengeDuration = 10f)
         {
@@ -126,11 +150,27 @@ namespace MementoMori.Environment
             remainingTime = 0f;
             if (ActiveChallenge == this) ActiveChallenge = null;
 
+            if (GameSaveManager.Instance != null)
+            {
+                GameSaveManager.Instance.State.MarkRuneChallengeCompleted(ChallengeId);
+                GameSaveManager.Instance.Save();
+            }
+
             if (targetDoor != null)
             {
                 targetDoor.SetRequiredActivations(1);
                 targetDoor.OpenDoor();
             }
+        }
+
+        private string EnsureChallengeId()
+        {
+            if (!string.IsNullOrWhiteSpace(challengeId)) return challengeId;
+            string sceneName = gameObject.scene.IsValid() && !string.IsNullOrEmpty(gameObject.scene.name)
+                ? gameObject.scene.name
+                : "Runtime";
+            challengeId = $"rune_{sceneName}_{Mathf.RoundToInt(transform.position.x * 10f)}_{Mathf.RoundToInt(transform.position.y * 10f)}";
+            return challengeId;
         }
 
         private void FailAndReset()
