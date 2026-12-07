@@ -271,6 +271,7 @@ namespace MementoMori.Testing
             // Jugador saltando alto (y=2.5) esquiva la onda rasante
             stats.RestoreFullStats();
             playerGo.transform.position = new Vector3(2.0f, 2.5f, 0f);
+            Physics2D.SyncTransforms();
             brute.ExecuteSeismicSlam();
             Assert.AreEqual(100f, stats.CurrentHealth, 0.001f);
         }

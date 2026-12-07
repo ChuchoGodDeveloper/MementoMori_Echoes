@@ -179,12 +179,38 @@ namespace MementoMori.Player
             }
         }
 
+        private float baseMaxHealth = -1f;
+        private float baseMaxMana = -1f;
+        private float baseTacticalHealCastTime = -1f;
+        private float baseTacticalHealAmount = -1f;
+
+        public void ApplyEchoModifiers(float bonusMaxHealth, float bonusMaxMana, float healCastTimeReduction, float bonusHealAmount)
+        {
+            if (baseMaxHealth < 0f) baseMaxHealth = maxHealth;
+            if (baseMaxMana < 0f) baseMaxMana = maxMana;
+            if (baseTacticalHealCastTime < 0f) baseTacticalHealCastTime = tacticalHealCastTime;
+            if (baseTacticalHealAmount < 0f) baseTacticalHealAmount = tacticalHealAmount;
+
+            maxHealth = Mathf.Max(1f, baseMaxHealth + bonusMaxHealth);
+            maxMana = Mathf.Max(1f, baseMaxMana + bonusMaxMana);
+            currentHealth = Mathf.Min(currentHealth, maxHealth);
+            currentMana = Mathf.Min(currentMana, maxMana);
+
+            tacticalHealCastTime = Mathf.Max(0.1f, baseTacticalHealCastTime - healCastTimeReduction);
+            tacticalHealAmount = Mathf.Max(1f, baseTacticalHealAmount + bonusHealAmount);
+
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+            OnManaChanged?.Invoke(currentMana, maxMana);
+        }
+
         public void RestoreFullStats()
         {
             statsInitialized = true;
             isChannelingHeal = false;
             healChannelTimer = 0f;
             healCooldownTimer = 0f;
+            invulnerabilityTimer = 0f;
+            dodgeInvulnTimer = 0f;
             currentHealth = maxHealth;
             currentMana = maxMana;
             posture?.ResetPosture();
