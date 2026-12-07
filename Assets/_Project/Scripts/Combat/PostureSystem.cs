@@ -70,6 +70,14 @@ namespace MementoMori.Combat
             OnPostureChanged?.Invoke(currentPosture, maxPosture);
         }
 
+        public void SetMaxPosture(float newMax)
+        {
+            if (float.IsNaN(newMax) || float.IsInfinity(newMax)) return;
+            maxPosture = Mathf.Max(1f, newMax);
+            currentPosture = Mathf.Min(currentPosture, maxPosture);
+            OnPostureChanged?.Invoke(currentPosture, maxPosture);
+        }
+
         public void TickRecovery(float deltaTime)
         {
             if (deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;

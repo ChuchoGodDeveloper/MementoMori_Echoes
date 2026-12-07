@@ -409,19 +409,31 @@ namespace MementoMori.Combat
             {
                 if (col == null || col.gameObject == gameObject) continue;
 
+                Vector2 hitDir = (col.transform.position - transform.position).normalized;
+                if (col.TryGetComponent<MementoMori.Enemies.EnemyBase>(out var enemy))
+                {
+                    enemy.TakeHit(new MementoMori.Enemies.DamageContext
+                    {
+                        Damage = memoryRendDamage,
+                        PostureDamage = memoryRendPostureDamage,
+                        HitDirection = hitDir,
+                        IsMemoryRend = true,
+                        BypassesShield = true
+                    });
+                    if (!enemy.IsDead)
+                    {
+                        enemy.Stun(0.8f);
+                    }
+                    continue;
+                }
+
                 if (col.TryGetComponent<PostureSystem>(out var targetPosture))
                 {
                     targetPosture.AddPostureDamage(memoryRendPostureDamage);
                 }
 
-                if (col.TryGetComponent<MementoMori.Enemies.EnemyBase>(out var enemy))
-                {
-                    enemy.Stun(0.8f);
-                }
-
                 if (col.TryGetComponent<IDamageable>(out var target))
                 {
-                    Vector2 hitDir = (col.transform.position - transform.position).normalized;
                     target.TakeDamage(memoryRendDamage, hitDir);
                 }
             }
