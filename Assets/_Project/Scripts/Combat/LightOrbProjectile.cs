@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using MementoMori.Environment;
 
@@ -12,6 +13,17 @@ namespace MementoMori.Combat
         [SerializeField] private LayerMask collisionLayers;
 
         private Rigidbody2D rb;
+        private bool isPiercing = false;
+        private readonly HashSet<Collider2D> piercedTargets = new HashSet<Collider2D>();
+
+        public bool IsPiercing => isPiercing;
+        public float Damage => damage;
+
+        public void ConfigureModifiers(bool piercing, float damageMultiplier = 1f)
+        {
+            isPiercing = piercing;
+            damage = Mathf.Max(1f, damage * Mathf.Max(0.1f, damageMultiplier));
+        }
 
         public void Initialize(Vector2 direction)
         {
@@ -34,8 +46,9 @@ namespace MementoMori.Combat
             // Dañar enemigo si es IDamageable
             if (collision.TryGetComponent<IDamageable>(out var damageable))
             {
+                if (isPiercing && !piercedTargets.Add(collision)) return;
                 damageable.TakeDamage(damage, rb.linearVelocity.normalized);
-                SafeDestroy();
+                if (!isPiercing) SafeDestroy();
                 return;
             }
 

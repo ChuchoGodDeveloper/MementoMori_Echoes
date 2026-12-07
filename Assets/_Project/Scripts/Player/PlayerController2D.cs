@@ -350,6 +350,16 @@ namespace MementoMori.Player
             CameraFollow2D.Instance?.TriggerShake(0.08f, 0.12f);
         }
 
+        private float baseDashCooldown = -1f;
+
+        public float DashCooldown => dashCooldown;
+
+        public void ApplyEchoModifiers(float dashCooldownMultiplier)
+        {
+            if (baseDashCooldown < 0f) baseDashCooldown = dashCooldown;
+            dashCooldown = Mathf.Max(0.05f, baseDashCooldown * Mathf.Clamp(dashCooldownMultiplier, 0.25f, 2f));
+        }
+
         public void TriggerDash()
         {
             EnsureComponents();

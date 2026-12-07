@@ -56,11 +56,36 @@ namespace MementoMori.Combat
         private PlayerInputReader inputReader;
         private SpriteRenderer spriteRenderer;
         private bool isHitstopActive = false;
+        private float baseManaGainOnHit = -1f;
+        private float bonusRiposteMultiplier = 0f;
+        private float postureDamageMultiplier = 1f;
+        private bool hasPiercingOrb = false;
+        private float orbDamageMultiplier = 1f;
 
         public event Action OnMemoryRendExecuted;
 
         public bool EnforceAbilityProgression { get => enforceAbilityProgression; set => enforceAbilityProgression = value; }
         public float ScytheDamage => scytheDamage;
+        public float ManaGainOnHit => manaGainOnHit;
+        public float BonusRiposteMultiplier => bonusRiposteMultiplier;
+        public float PostureDamageMultiplier => postureDamageMultiplier;
+        public bool HasPiercingOrb => hasPiercingOrb;
+        public float OrbDamageMultiplier => orbDamageMultiplier;
+
+        public void ApplyEchoModifiers(
+            float bonusScytheManaGain,
+            float extraRiposteMultiplier,
+            float postureMultiplier,
+            bool piercingOrb,
+            float orbDmgMultiplier)
+        {
+            if (baseManaGainOnHit < 0f) baseManaGainOnHit = manaGainOnHit;
+            manaGainOnHit = Mathf.Max(0f, baseManaGainOnHit + bonusScytheManaGain);
+            bonusRiposteMultiplier = Mathf.Max(0f, extraRiposteMultiplier);
+            postureDamageMultiplier = Mathf.Max(0.1f, postureMultiplier);
+            hasPiercingOrb = piercingOrb;
+            orbDamageMultiplier = Mathf.Max(0.1f, orbDmgMultiplier);
+        }
         public float OrbManaCost => orbManaCost;
         public float MemoryRendManaCost => memoryRendManaCost;
         public float MemoryRendCooldown => memoryRendCooldown;
@@ -246,7 +271,7 @@ namespace MementoMori.Combat
             float damageMultiplier = (comboStep == 3) ? 1.35f : (isDashStrike ? 1.25f : 1f);
             if (parryRiposteTimer > 0f)
             {
-                damageMultiplier *= 1.5f;
+                damageMultiplier *= (1.5f + bonusRiposteMultiplier);
                 parryRiposteTimer = 0f;
             }
             float activeRange = (comboStep == 3 || isDashStrike) ? scytheRange * 1.18f : scytheRange;
@@ -372,12 +397,21 @@ namespace MementoMori.Combat
             {
                 GameObject orbObj = Instantiate(lightOrbPrefab, spawnPos, Quaternion.identity);
                 LightOrbProjectile orb = orbObj.GetComponent<LightOrbProjectile>();
-                if (orb != null) orb.Initialize(direction);
+                if (orb != null)
+                {
+                    orb.ConfigureModifiers(hasPiercingOrb, orbDamageMultiplier);
+                    orb.Initialize(direction);
+                }
                 return orbObj;
             }
             else
             {
-                return CreateCleanRuntimeOrb(spawnPos, direction);
+                GameObject orbObj = CreateCleanRuntimeOrb(spawnPos, direction);
+                if (orbObj != null && orbObj.TryGetComponent<LightOrbProjectile>(out var orb))
+                {
+                    orb.ConfigureModifiers(hasPiercingOrb, orbDamageMultiplier);
+                }
+                return orbObj;
             }
         }
 
@@ -415,7 +449,7 @@ namespace MementoMori.Combat
                     enemy.TakeHit(new MementoMori.Enemies.DamageContext
                     {
                         Damage = memoryRendDamage,
-                        PostureDamage = memoryRendPostureDamage,
+                        PostureDamage = memoryRendPostureDamage * postureDamageMultiplier,
                         HitDirection = hitDir,
                         IsMemoryRend = true,
                         BypassesShield = true
