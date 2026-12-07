@@ -25,6 +25,7 @@ namespace MementoMori.Enemies
 
         protected override void Awake()
         {
+            base.Awake();
             EnsureInitialized();
             baseHeightY = transform.position.y;
             if (rb != null)
@@ -38,9 +39,14 @@ namespace MementoMori.Enemies
         {
             applyVerticalKnockback = false;
             knockbackForce = 1.8f;
-            if (rb == null)
+            EnsureModularComponents();
+            if (statsProfile != null)
             {
-                base.Awake();
+                chaseSpeed = statsProfile.moveSpeed;
+                attackRange = statsProfile.attackRange;
+                chaseRange = statsProfile.detectionRange;
+                telegraphDuration = statsProfile.telegraphDuration;
+                fireRate = statsProfile.attackCooldown;
             }
             if (playerTransform == null)
             {
@@ -54,10 +60,10 @@ namespace MementoMori.Enemies
             EnsureInitialized();
         }
 
-        private void Update()
+        protected override void Update()
         {
             base.Update();
-            if (isDead || IsStunned) return;
+            if (isDead || IsGuardBroken) return;
 
             if (playerTransform == null)
             {
@@ -66,11 +72,14 @@ namespace MementoMori.Enemies
                 if (playerTransform == null) return;
             }
 
+            eliteModifier?.TickEliteAffixes(Time.deltaTime, playerTransform);
+
             float dist = Vector2.Distance(transform.position, playerTransform.position);
 
             // Persecución activa manteniendo distancia táctica de ataque
             if (dist <= chaseRange && !isTelegraphing)
             {
+                stateMachine.ChangeState(EnemyStateId.Chase);
                 UpdateChaseMovement(dist);
             }
             else if (rb != null)
@@ -81,10 +90,12 @@ namespace MementoMori.Enemies
             // Orientación hacia el jugador
             if (playerTransform.position.x > transform.position.x)
             {
+                facingDirection = 1f;
                 transform.rotation = Quaternion.Euler(0, 0, 0);
             }
             else
             {
+                facingDirection = -1f;
                 transform.rotation = Quaternion.Euler(0, 180, 0);
             }
 
@@ -101,6 +112,8 @@ namespace MementoMori.Enemies
             if (playerTransform == null) return;
 
             float dt = Time.deltaTime > 0f ? Time.deltaTime : 0.05f;
+            float speedMult = eliteModifier != null ? eliteModifier.SpeedMultiplier : 1f;
+            float effectiveSpeed = chaseSpeed * speedMult;
             Vector2 toPlayer = ((Vector2)playerTransform.position - (Vector2)transform.position);
             Vector2 dir = toPlayer.normalized;
             float hoverOffset = Mathf.Sin(Time.time * floatFrequency) * floatAmplitude;
@@ -109,12 +122,12 @@ namespace MementoMori.Enemies
             if (distToPlayer > preferredDistance)
             {
                 // Acercarse a Lúmen manteniendo altura táctica
-                targetVel = new Vector2(dir.x * chaseSpeed, dir.y * chaseSpeed * 0.6f + hoverOffset * 0.5f);
+                targetVel = new Vector2(dir.x * effectiveSpeed, dir.y * effectiveSpeed * 0.6f + hoverOffset * 0.5f);
             }
             else if (distToPlayer < minDistance)
             {
                 // Retroceder levemente si Lúmen está encima
-                targetVel = new Vector2(-dir.x * chaseSpeed * 0.7f, hoverOffset);
+                targetVel = new Vector2(-dir.x * effectiveSpeed * 0.7f, hoverOffset);
             }
 
             if (rb != null)
@@ -130,7 +143,9 @@ namespace MementoMori.Enemies
         private IEnumerator TelegraphAndFireRoutine()
         {
             isTelegraphing = true;
-            nextFireTime = Time.time + fireRate;
+            stateMachine.ChangeState(EnemyStateId.Telegraph);
+            float cdMult = eliteModifier != null ? eliteModifier.CooldownMultiplier : 1f;
+            nextFireTime = Time.time + (fireRate * cdMult);
             if (animator != null) animator.SetBool("IsTelegraphing", true);
 
             Color originalColor = spriteRenderer != null ? spriteRenderer.color : Color.white;
@@ -151,13 +166,18 @@ namespace MementoMori.Enemies
             }
             transform.localScale = originalScale;
 
-            if (!isDead && !IsStunned)
+            if (!isDead && !IsGuardBroken)
             {
+                stateMachine.ChangeState(EnemyStateId.Attack);
                 if (animator != null) animator.SetTrigger("Attack");
                 FireBoneSpear();
             }
 
             isTelegraphing = false;
+            if (!isDead && !IsGuardBroken)
+            {
+                stateMachine.ChangeState(EnemyStateId.Recover);
+            }
         }
 
         public GameObject FireBoneSpear()
