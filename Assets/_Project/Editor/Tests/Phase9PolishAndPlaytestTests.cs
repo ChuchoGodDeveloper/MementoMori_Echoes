@@ -1052,6 +1052,90 @@ namespace MementoMori.Testing
                 Assert.IsNotNull(mist.GetComponent<ToxicMistSurface>(), $"{scenePath}: {mist.name} missing ToxicMistSurface.");
             }
         }
+
+        [Test]
+        public void BosqueScene_ArtAudit_PrintsBoundsSortingOrderAndZeroLegacySpritesOrGaps()
+        {
+            EditorSceneManager.OpenScene(WorldPopulationBuilder.SceneForest, OpenSceneMode.Single);
+            Physics2D.SyncTransforms();
+
+            PlayerController2D player = Object.FindAnyObjectByType<PlayerController2D>();
+            NPCGuardian guardian = Object.FindAnyObjectByType<NPCGuardian>();
+            BlueLantern lantern = Object.FindAnyObjectByType<BlueLantern>();
+            GameObject barrel = GameObject.Find("Prop_MossyBarrel_Forest");
+            GameObject obelisk = GameObject.Find("Prop_RuneObelisk_Forest");
+            GameObject relic = GameObject.Find("Relic_Ability_Dash");
+            ParallaxBackground[] parallaxes = Object.FindObjectsByType<ParallaxBackground>(FindObjectsInactive.Include);
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(guardian);
+            Assert.IsNotNull(lantern);
+            Assert.IsNotNull(barrel);
+            Assert.IsNotNull(obelisk);
+            Assert.IsNotNull(relic);
+            Assert.GreaterOrEqual(parallaxes.Length, 4);
+
+            GameObject[] targets = { player.gameObject, guardian.gameObject, lantern.gameObject, barrel, obelisk, relic };
+            foreach (GameObject go in targets)
+            {
+                SpriteRenderer sr = go.GetComponentInChildren<SpriteRenderer>();
+                Assert.IsNotNull(sr, $"{go.name} missing SpriteRenderer");
+                Assert.IsNotNull(sr.sprite, $"{go.name} missing Sprite");
+                string path = UnityEditor.AssetDatabase.GetAssetPath(sr.sprite);
+                Assert.IsFalse(path.StartsWith("Assets/_Project/Sprites/"), $"{go.name} still uses legacy sprite: {path}");
+                Debug.Log($"[BosqueArtAudit] {go.name}: sprite={sr.sprite.name}, bounds.size={sr.bounds.size}, bounds.min.y={sr.bounds.min.y:F3}, sortingOrder={sr.sortingOrder}");
+            }
+
+            foreach (Animator anim in player.GetComponentsInChildren<Animator>(true))
+            {
+                Assert.IsFalse(anim.enabled, "Player Animator must be disabled so it does not overwrite Lumen_01.");
+            }
+
+            SpriteRenderer barrelSr = barrel.GetComponent<SpriteRenderer>();
+            SpriteRenderer playerSr = player.GetComponentInChildren<SpriteRenderer>();
+            Assert.Less(barrelSr.bounds.size.y, playerSr.bounds.size.y, "MossyBarrel must be shorter than Lumen.");
+
+            GameObject[] groundedProps = { lantern.gameObject, barrel, obelisk, relic };
+            Collider2D[] allCols = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Exclude);
+            foreach (GameObject prop in groundedProps)
+            {
+                SpriteRenderer sr = prop.GetComponent<SpriteRenderer>();
+                float x = prop.transform.position.x;
+                float bestFloorY = float.NegativeInfinity;
+                foreach (Collider2D col in allCols)
+                {
+                    if (col.isTrigger || col.GetComponent<EnemyBase>() != null || col.GetComponent<PlayerController2D>() != null) continue;
+                    if (col.gameObject == prop) continue;
+                    Bounds b = col.bounds;
+                    if (x >= b.min.x - 0.25f && x <= b.max.x + 0.25f && b.max.y <= sr.bounds.min.y + 0.5f && b.max.y > bestFloorY)
+                    {
+                        bestFloorY = b.max.y;
+                    }
+                }
+                Assert.IsFalse(float.IsNegativeInfinity(bestFloorY), $"{prop.name} has no floor below!");
+                Assert.LessOrEqual(Mathf.Abs(sr.bounds.min.y - bestFloorY), 0.05f, $"{prop.name} floating gap: minY={sr.bounds.min.y}, floorY={bestFloorY}");
+            }
+
+            bool foundNewGround = false;
+            foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
+            {
+                if (sr.sprite != null && sr.sprite.name.StartsWith("ForestGroundTile"))
+                {
+                    foundNewGround = true;
+                    Debug.Log($"[BosqueArtAudit] Ground={sr.gameObject.name}: sprite={sr.sprite.name}, bounds.size={sr.bounds.size}, bounds.min.y={sr.bounds.min.y:F3}, sortingOrder={sr.sortingOrder}");
+                    break;
+                }
+            }
+            Assert.IsTrue(foundNewGround, "No ForestGroundTile ground sprite found in Bosque.");
+
+            foreach (ParallaxBackground pb in parallaxes)
+            {
+                SpriteRenderer sr = pb.GetComponent<SpriteRenderer>();
+                string path = UnityEditor.AssetDatabase.GetAssetPath(sr.sprite);
+                Assert.IsFalse(path.StartsWith("Assets/_Project/Sprites/"), $"Legacy parallax remaining: {pb.name}");
+                Debug.Log($"[BosqueArtAudit] {pb.name}: sprite={sr.sprite.name}, bounds.size={sr.bounds.size}, bounds.min.y={sr.bounds.min.y:F3}, sortingOrder={sr.sortingOrder}");
+            }
+        }
     }
 }
 #endif

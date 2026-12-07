@@ -107,18 +107,20 @@ namespace MementoMori.EditorTools
             GameObject captain = CreateEnemy<ThresholdCaptainBoss>(root, "Boss_ThresholdCaptain", new Vector3(108f, 2.8f, 0f), flying: false, size: new Vector2(1.8f, 2.6f));
             AssignSingleSprite(captain, "Bosses/ThresholdCaptainBoss_01.png");
 
-            CreateDecorativeProp(root, "Prop_RuneObelisk_Forest", "Props_Traps/RuneObelisk_01.png", new Vector3(-12f, 0.2f, 0f));
-            CreateDecorativeProp(root, "Prop_MossyBarrel_Forest", "Props_Traps/MossyBarrel_01.png", new Vector3(-16f, 0.2f, 0f));
-            CreateDecorativeProp(root, "Prop_FloatingPlatform_Forest", "Tiles_Platforms/FloatingMossPlatform_01.png", new Vector3(49f, 4.2f, 0f));
-            CreateDecorativeProp(root, "Prop_GroundTile_Forest", "Tiles_Platforms/ForestGroundTile_01.png", new Vector3(52f, 0.2f, 0f));
+            GameObject obelisk = CreateDecorativeProp(root, "Prop_RuneObelisk_Forest", "Props_Traps/RuneObelisk_01.png", new Vector3(-12f, 2f, 0f));
+            SnapToFloorBelow(obelisk);
+            GameObject barrel = CreateDecorativeProp(root, "Prop_MossyBarrel_Forest", "Props_Traps/MossyBarrel_01.png", new Vector3(-16f, 2f, 0f));
+            SnapToFloorBelow(barrel);
 
             WireSceneArtAndParallax(
                 root,
+                useVariantGround: false,
                 "Backgrounds/ForestRuinsBg_01.png",
                 "Backgrounds/ForestRuinsBg_02.png",
                 "Backgrounds/ForestRuinsBg_03.png",
                 "Backgrounds/ForestRuinsBg_04.png");
 
+            SnapAllExpansionGroundedObjects(root);
             UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
@@ -153,17 +155,20 @@ namespace MementoMori.EditorTools
             GameObject ashBoss = CreateEnemy<AshWeaverBoss>(root, "Boss_AshWeaver", new Vector3(152f, 3.8f, 0f), flying: true, size: new Vector2(2.0f, 2.6f));
             AssignSingleSprite(ashBoss, "Bosses/AshWeaverBoss_01.png");
 
-            CreateDecorativeProp(root, "Prop_RuneObelisk_Caverns", "Props_Traps/RuneObelisk_02.png", new Vector3(-6f, 0.2f, 0f));
-            CreateDecorativeProp(root, "Prop_IronChest_Caverns", "Props_Traps/IronChest_01.png", new Vector3(53f, 1.2f, 0f));
-            CreateDecorativeProp(root, "Prop_FloatingPlatform_Caverns", "Tiles_Platforms/FloatingMossPlatform_02.png", new Vector3(115f, 4.0f, 0f));
+            GameObject obeliskC = CreateDecorativeProp(root, "Prop_RuneObelisk_Caverns", "Props_Traps/RuneObelisk_02.png", new Vector3(-6f, 2f, 0f));
+            SnapToFloorBelow(obeliskC);
+            GameObject chestC = CreateDecorativeProp(root, "Prop_IronChest_Caverns", "Props_Traps/IronChest_01.png", new Vector3(53f, 3f, 0f));
+            SnapToFloorBelow(chestC);
 
             WireSceneArtAndParallax(
                 root,
+                useVariantGround: true,
                 "Backgrounds/LamentCavernsBg_01.png",
                 "Backgrounds/LamentCavernsBg_02.png",
                 "Backgrounds/LamentCavernsBg_03.png",
                 "Backgrounds/LamentCavernsBg_04.png");
 
+            SnapAllExpansionGroundedObjects(root);
             UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
@@ -197,17 +202,20 @@ namespace MementoMori.EditorTools
             GameObject primevalBoss = CreateEnemy<PrimevalEchoBoss>(root, "Boss_PrimevalEcho", new Vector3(1f, 102.5f, 0f), flying: true, size: new Vector2(2.0f, 2.8f));
             AssignSingleSprite(primevalBoss, "Bosses/PrimevalEchoBoss_01.png");
 
-            CreateDecorativeProp(root, "Prop_AshenUrn_Tower", "Props_Traps/AshenUrn_01.png", new Vector3(-6f, 0.2f, 0f));
-            CreateDecorativeProp(root, "Prop_RunicKey_Tower", "Props_Traps/RunicSkullKey_01.png", new Vector3(7f, 39.2f, 0f));
-            CreateDecorativeProp(root, "Prop_GroundTile_Tower", "Tiles_Platforms/ForestGroundTile_02.png", new Vector3(0f, 104f, 0f));
+            GameObject urnT = CreateDecorativeProp(root, "Prop_AshenUrn_Tower", "Props_Traps/AshenUrn_01.png", new Vector3(-6f, 2f, 0f));
+            SnapToFloorBelow(urnT);
+            GameObject keyT = CreateDecorativeProp(root, "Prop_RunicKey_Tower", "Props_Traps/RunicSkullKey_01.png", new Vector3(7f, 40f, 0f));
+            SnapToFloorBelow(keyT);
 
             WireSceneArtAndParallax(
                 root,
+                useVariantGround: true,
                 "Backgrounds/JudgmentTowerBg_01.png",
                 "Backgrounds/JudgmentTowerBg_02.png",
                 "Backgrounds/JudgmentTowerBg_03.png",
                 "Backgrounds/JudgmentTowerBg_04.png");
 
+            SnapAllExpansionGroundedObjects(root);
             UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
@@ -368,8 +376,41 @@ namespace MementoMori.EditorTools
             }
         }
 
-        private static void WireSceneArtAndParallax(Transform root, params string[] bgRelativePaths)
+        private static void WireSceneArtAndParallax(Transform root, bool useVariantGround, params string[] bgRelativePaths)
         {
+            if (Camera.main != null)
+            {
+                Camera.main.backgroundColor = new Color(0.05f, 0.06f, 0.09f, 1f);
+            }
+
+            // Replace old ground/platform sprites (platform_tile, cavern_tile) with Art/Sprites tiles
+            Sprite groundTile = LoadArtSprite(useVariantGround ? "Tiles_Platforms/ForestGroundTile_02.png" : "Tiles_Platforms/ForestGroundTile_01.png");
+            Sprite platTile = LoadArtSprite(useVariantGround ? "Tiles_Platforms/FloatingMossPlatform_02.png" : "Tiles_Platforms/FloatingMossPlatform_01.png");
+            foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
+            {
+                if (sr == null || sr.sprite == null) continue;
+                string sName = sr.sprite.name;
+                if (sName == "platform_tile" || sName == "cavern_tile")
+                {
+                    bool isThinPlatform = sr.size.y < 1.5f;
+                    Sprite replacement = isThinPlatform ? platTile : groundTile;
+                    if (replacement != null)
+                    {
+                        sr.sprite = replacement;
+                        sr.color = Color.white;
+                    }
+                }
+            }
+
+            // Remove legacy procedural parallax backgrounds
+            foreach (ParallaxBackground oldBg in Object.FindObjectsByType<ParallaxBackground>(FindObjectsInactive.Include))
+            {
+                if (oldBg != null && oldBg.gameObject.name.StartsWith("Parallax_bg_", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    Object.DestroyImmediate(oldBg.gameObject);
+                }
+            }
+
             PlayerController2D player = Object.FindAnyObjectByType<PlayerController2D>(FindObjectsInactive.Include);
             if (player != null)
             {
@@ -386,6 +427,7 @@ namespace MementoMori.EditorTools
             if (guardian != null)
             {
                 AssignSingleSprite(guardian.gameObject, "Props_Traps/SkeletalCrow_01.png");
+                SnapToFloorBelow(guardian.gameObject);
             }
 
             GreaterShadowBoss greaterBoss = Object.FindAnyObjectByType<GreaterShadowBoss>(FindObjectsInactive.Include);
@@ -412,6 +454,7 @@ namespace MementoMori.EditorTools
             foreach (BlueLantern lantern in Object.FindObjectsByType<BlueLantern>(FindObjectsInactive.Include))
             {
                 AssignVariantSprites(lantern.gameObject, "Props_Traps/BlueLantern_01.png", "Props_Traps/BlueLantern_02.png");
+                SnapToFloorBelow(lantern.gameObject);
             }
 
             foreach (MemoryFragment frag in Object.FindObjectsByType<MemoryFragment>(FindObjectsInactive.Include))
@@ -425,6 +468,7 @@ namespace MementoMori.EditorTools
             foreach (SealedDoor door in Object.FindObjectsByType<SealedDoor>(FindObjectsInactive.Include))
             {
                 AssignVariantSprites(door.gameObject, "Props_Traps/SealedDoor_01.png", "Props_Traps/SealedDoor_02.png");
+                SnapToFloorBelow(door.gameObject);
             }
 
             foreach (SpikeTrap spike in Object.FindObjectsByType<SpikeTrap>(FindObjectsInactive.Include))
@@ -445,32 +489,100 @@ namespace MementoMori.EditorTools
 
                 GameObject bgGo = new GameObject($"Parallax_Art_{i + 1:00}");
                 bgGo.transform.SetParent(root, false);
-                bgGo.transform.position = new Vector3(0f, 0f, 12f + i * 0.5f);
-                bgGo.transform.localScale = new Vector3(2.8f, 1.8f, 1f);
+                float zPos = 18f - i * 1.5f;
+                bgGo.transform.position = new Vector3(0f, 1.5f, zPos);
+                bgGo.transform.localScale = new Vector3(1.6f, 1.6f, 1f);
 
                 SpriteRenderer sr = bgGo.AddComponent<SpriteRenderer>();
                 sr.sprite = bg;
                 sr.drawMode = SpriteDrawMode.Tiled;
-                sr.size = new Vector2(180f, 14f);
-                sr.sortingOrder = -15 + i;
+                sr.size = new Vector2(220f, 12f);
+                sr.sortingLayerName = "Default";
+                sr.sortingOrder = -50 + i * 8;
 
                 ParallaxBackground pb = bgGo.AddComponent<ParallaxBackground>();
-                float factorX = 0.85f - i * 0.14f;
+                float factorX = 0.88f - i * 0.14f;
                 float factorY = 0.35f - i * 0.05f;
-                pb.Configure(factorX, factorY, new Vector3(0f, 0f, 12f + i * 0.5f));
+                pb.Configure(factorX, factorY, new Vector3(0f, 1.5f, zPos));
             }
         }
 
-        private static void CreateDecorativeProp(Transform root, string name, string relativePath, Vector3 position)
+        private static GameObject CreateDecorativeProp(Transform root, string name, string relativePath, Vector3 position)
         {
             Sprite sp = LoadArtSprite(relativePath);
-            if (sp == null) return;
+            if (sp == null) return null;
             GameObject go = new GameObject(name);
             go.transform.SetParent(root, false);
             go.transform.position = position;
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sp;
             sr.sortingOrder = -2;
+            return go;
+        }
+
+        private static void SnapAllExpansionGroundedObjects(Transform root)
+        {
+            if (root == null) return;
+            foreach (RelicPickup relic in root.GetComponentsInChildren<RelicPickup>(true))
+            {
+                SnapToFloorBelow(relic.gameObject);
+            }
+            foreach (EnemyBase enemy in root.GetComponentsInChildren<EnemyBase>(true))
+            {
+                Rigidbody2D rb = enemy.GetComponent<Rigidbody2D>();
+                if (rb != null && rb.gravityScale <= 0.01f) continue;
+                SnapToFloorBelow(enemy.gameObject);
+            }
+        }
+
+        public static bool SnapToFloorBelow(GameObject go, float maxDrop = 16f)
+        {
+            if (go == null) return false;
+            SpriteRenderer sr = go.GetComponentInChildren<SpriteRenderer>();
+            if (sr == null) return false;
+
+            Physics2D.SyncTransforms();
+            Vector3 pos = go.transform.position;
+            float bestFloorY = float.NegativeInfinity;
+
+            Collider2D[] allCols = Object.FindObjectsByType<Collider2D>(FindObjectsInactive.Exclude);
+            foreach (Collider2D col in allCols)
+            {
+                if (col == null || col.isTrigger) continue;
+                if (col.gameObject == go || col.transform.IsChildOf(go.transform)) continue;
+                if (col.GetComponent<EnemyBase>() != null ||
+                    col.GetComponent<PlayerController2D>() != null ||
+                    col.GetComponent<BlueLantern>() != null ||
+                    col.GetComponent<SealedDoor>() != null ||
+                    col.GetComponent<SpikeTrap>() != null ||
+                    col.GetComponent<ToxicMist>() != null ||
+                    col.GetComponent<RelicPickup>() != null)
+                {
+                    continue;
+                }
+
+                Bounds b = col.bounds;
+                if (pos.x >= b.min.x - 0.25f && pos.x <= b.max.x + 0.25f)
+                {
+                    if (b.max.y <= pos.y + 1.5f && (pos.y - b.max.y) <= maxDrop)
+                    {
+                        if (b.max.y > bestFloorY)
+                        {
+                            bestFloorY = b.max.y;
+                        }
+                    }
+                }
+            }
+
+            if (float.IsNegativeInfinity(bestFloorY))
+            {
+                return false;
+            }
+
+            float deltaY = bestFloorY - sr.bounds.min.y;
+            go.transform.position = new Vector3(pos.x, pos.y + deltaY, pos.z);
+            Physics2D.SyncTransforms();
+            return true;
         }
 
         private static void AssignSingleSprite(GameObject go, string relativePath)
@@ -478,6 +590,7 @@ namespace MementoMori.EditorTools
             if (go == null) return;
             Sprite sp = LoadArtSprite(relativePath);
             if (sp == null) return;
+            DisableLegacyAnimators(go);
             SpriteRenderer sr = go.GetComponentInChildren<SpriteRenderer>();
             if (sr == null) sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sp;
@@ -489,6 +602,7 @@ namespace MementoMori.EditorTools
             Sprite[] sprites = LoadArtSprites(relativePaths);
             if (sprites.Length == 0) return;
 
+            DisableLegacyAnimators(go);
             SpriteRenderer sr = go.GetComponentInChildren<SpriteRenderer>();
             if (sr == null) sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprites[0];
@@ -496,6 +610,15 @@ namespace MementoMori.EditorTools
             SpriteVariantSelector selector = go.GetComponent<SpriteVariantSelector>();
             if (selector == null) selector = go.AddComponent<SpriteVariantSelector>();
             selector.Configure(sprites);
+        }
+
+        private static void DisableLegacyAnimators(GameObject go)
+        {
+            if (go == null) return;
+            foreach (Animator anim in go.GetComponentsInChildren<Animator>(true))
+            {
+                if (anim != null) anim.enabled = false;
+            }
         }
 
         private static Sprite LoadArtSprite(string relativePath)

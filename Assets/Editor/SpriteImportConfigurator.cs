@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -7,8 +8,8 @@ namespace MementoMori.EditorTools
 {
     /// <summary>
     /// Configura automáticamente los TextureImporter de todos los .png bajo Assets/Art/Sprites/
-    /// como Sprite (2D and UI), Single, Point, Uncompressed, sin mipmaps, con transparencia,
-    /// pivote Bottom/Center según categoría y PPU proporcional al proyecto.
+    /// midiendo los píxeles opacos reales para normalizar la altura en unidades de mundo respecto a Lúmen (~1.6u)
+    /// y alinear el pivote exactamente a la base visual sin padding transparente.
     /// </summary>
     public static class SpriteImportConfigurator
     {
@@ -59,17 +60,87 @@ namespace MementoMori.EditorTools
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
 
-            importer.GetSourceTextureWidthAndHeight(out int width, out int height);
-            int maxDim = Mathf.Max(width, height);
+            MeasureOpaqueBounds(assetPath, out int texWidth, out int texHeight, out int visibleHeight, out int bottomPadding);
+            int effectiveVisH = visibleHeight > 4 ? visibleHeight : texHeight;
 
-            bool isBottomPivot = ShouldUseBottomPivot(assetPath);
+            bool isLumen = assetPath.Contains("/Characters/Lumen_");
+            bool isBottomPivot = !isLumen && ShouldUseBottomPivot(assetPath);
+
             TextureImporterSettings settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
-            settings.spriteAlignment = isBottomPivot ? (int)SpriteAlignment.BottomCenter : (int)SpriteAlignment.Center;
-            settings.spritePivot = isBottomPivot ? new Vector2(0.5f, 0f) : new Vector2(0.5f, 0.5f);
+            if (isLumen)
+            {
+                // Player CapsuleCollider2D is centered at (0,0) with height 1.0u; align feet (~bottomPadding) near -0.5u.
+                float feetRatio = (bottomPadding + effectiveVisH * 0.34f) / Mathf.Max(1, texHeight);
+                settings.spriteAlignment = (int)SpriteAlignment.Custom;
+                settings.spritePivot = new Vector2(0.5f, Mathf.Clamp(feetRatio, 0.25f, 0.55f));
+            }
+            else if (isBottomPivot)
+            {
+                float pivotY = (float)bottomPadding / Mathf.Max(1, texHeight);
+                settings.spriteAlignment = (int)SpriteAlignment.Custom;
+                settings.spritePivot = new Vector2(0.5f, Mathf.Clamp01(pivotY));
+            }
+            else
+            {
+                settings.spriteAlignment = (int)SpriteAlignment.Center;
+                settings.spritePivot = new Vector2(0.5f, 0.5f);
+            }
             importer.SetTextureSettings(settings);
 
-            importer.spritePixelsPerUnit = ResolvePixelsPerUnit(assetPath, maxDim);
+            importer.spritePixelsPerUnit = ResolvePixelsPerUnit(assetPath, texHeight, effectiveVisH);
+        }
+
+        private static void MeasureOpaqueBounds(
+            string assetPath,
+            out int texWidth,
+            out int texHeight,
+            out int visibleHeight,
+            out int bottomPadding)
+        {
+            texWidth = 64;
+            texHeight = 64;
+            visibleHeight = 64;
+            bottomPadding = 0;
+
+            string fullPath = Path.GetFullPath(assetPath);
+            if (!File.Exists(fullPath)) return;
+
+            byte[] bytes = File.ReadAllBytes(fullPath);
+            Texture2D tmp = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                if (!tmp.LoadImage(bytes)) return;
+                texWidth = tmp.width;
+                texHeight = tmp.height;
+                Color32[] pixels = tmp.GetPixels32();
+
+                int minY = texHeight;
+                int maxY = -1;
+                for (int y = 0; y < texHeight; y++)
+                {
+                    int rowStart = y * texWidth;
+                    for (int x = 0; x < texWidth; x++)
+                    {
+                        if (pixels[rowStart + x].a > 12)
+                        {
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+
+                if (maxY >= minY)
+                {
+                    // In Texture2D.GetPixels32(), y=0 is the bottom row.
+                    bottomPadding = minY;
+                    visibleHeight = (maxY - minY) + 1;
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tmp);
+            }
         }
 
         private static bool ShouldUseBottomPivot(string assetPath)
@@ -83,7 +154,7 @@ namespace MementoMori.EditorTools
 
             if (assetPath.Contains("/Props_Traps/"))
             {
-                string fileName = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+                string fileName = Path.GetFileNameWithoutExtension(assetPath);
                 if (fileName.StartsWith("MemoryFragment", StringComparison.OrdinalIgnoreCase) ||
                     fileName.StartsWith("MemoryCrystal", StringComparison.OrdinalIgnoreCase) ||
                     fileName.StartsWith("RunicSkullKey", StringComparison.OrdinalIgnoreCase) ||
@@ -97,46 +168,87 @@ namespace MementoMori.EditorTools
             return false;
         }
 
-        private static float ResolvePixelsPerUnit(string assetPath, int maxDim)
+        private static float ResolvePixelsPerUnit(string assetPath, int texHeight, int visibleHeight)
         {
-            bool isSmallPixelArt = maxDim <= 128;
-
-            if (assetPath.Contains("/Bosses/"))
-            {
-                return isSmallPixelArt ? 36f : 256f;
-            }
-
-            if (assetPath.Contains("/Characters/") || assetPath.Contains("/Enemies/"))
-            {
-                return isSmallPixelArt ? 64f : 384f;
-            }
-
-            if (assetPath.Contains("/Weapons_Projectiles/"))
-            {
-                return isSmallPixelArt ? 64f : 512f;
-            }
-
             if (assetPath.Contains("/Backgrounds/"))
             {
                 return 64f;
             }
 
+            string fileName = Path.GetFileNameWithoutExtension(assetPath);
+
+            if (assetPath.Contains("/Characters/"))
+            {
+                return visibleHeight / 1.60f;
+            }
+
+            if (assetPath.Contains("/Bosses/"))
+            {
+                float targetH = fileName.StartsWith("GreaterShadowBoss", StringComparison.OrdinalIgnoreCase) ? 3.60f : 3.10f;
+                return visibleHeight / targetH;
+            }
+
+            if (assetPath.Contains("/Enemies/"))
+            {
+                if (fileName.StartsWith("OblivionMimic", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("WispKamikaze", StringComparison.OrdinalIgnoreCase))
+                {
+                    return visibleHeight / 1.35f;
+                }
+                if (fileName.StartsWith("AbyssalBrute", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("ShadowSentinel", StringComparison.OrdinalIgnoreCase))
+                {
+                    return visibleHeight / 1.90f;
+                }
+                return visibleHeight / 1.65f;
+            }
+
+            if (assetPath.Contains("/Props_Traps/"))
+            {
+                if (fileName.StartsWith("MossyBarrel", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("AshenUrn", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("IronChest", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("StoneSpikes", StringComparison.OrdinalIgnoreCase))
+                {
+                    return visibleHeight / 0.90f;
+                }
+                if (fileName.StartsWith("BlueLantern", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("RuneObelisk", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith("RelicPedestal", StringComparison.OrdinalIgnoreCase))
+                {
+                    return visibleHeight / 2.10f;
+                }
+                if (fileName.StartsWith("SealedDoor", StringComparison.OrdinalIgnoreCase))
+                {
+                    return visibleHeight / 3.40f;
+                }
+                if (fileName.StartsWith("SkeletalCrow", StringComparison.OrdinalIgnoreCase))
+                {
+                    return visibleHeight / 1.45f;
+                }
+                return visibleHeight / 1.00f;
+            }
+
             if (assetPath.Contains("/Tiles_Platforms/"))
             {
-                string fileName = System.IO.Path.GetFileNameWithoutExtension(assetPath);
                 if (fileName.StartsWith("FloatingMossPlatform", StringComparison.OrdinalIgnoreCase))
                 {
-                    return 256f;
+                    return texHeight / 2.20f;
                 }
-                return 384f;
+                return texHeight / 2.00f;
+            }
+
+            if (assetPath.Contains("/Weapons_Projectiles/"))
+            {
+                return visibleHeight / 1.15f;
             }
 
             if (assetPath.Contains("/VFX/"))
             {
-                return isSmallPixelArt ? 64f : 384f;
+                return visibleHeight / 1.80f;
             }
 
-            return isSmallPixelArt ? 64f : 384f;
+            return visibleHeight / 1.50f;
         }
     }
 }
