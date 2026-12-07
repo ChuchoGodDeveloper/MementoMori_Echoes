@@ -32,12 +32,14 @@ namespace MementoMori.Enemies
         protected float facingDirection = 1f;
         protected bool isDead = false;
         protected bool isGuardBroken = false;
+        protected bool isExternallyProtected = false;
         protected float stunTimer = 0f;
         private bool modularInitialized = false;
 
         public event Action<EnemyBase, float> OnDamaged;
         public event Action<EnemyBase> OnDied;
         public event Action<EnemyBase> OnGuardBroken;
+        public event Action<EnemyBase> OnExternalProtectionBroken;
 
         public bool IsDead => isDead;
         public bool IsStunned => stunTimer > 0f;
@@ -51,7 +53,13 @@ namespace MementoMori.Enemies
         public float ContactDamage => contactDamage;
         public bool HasFrontalShield => hasFrontalShield;
         public virtual bool IsGuardBroken => isGuardBroken || IsStunned || stateMachine.CurrentState == EnemyStateId.Stagger;
+        public bool IsExternallyProtected => isExternallyProtected;
         public float FacingDirection => facingDirection;
+
+        public void SetExternalProtection(bool protectedState)
+        {
+            isExternallyProtected = protectedState;
+        }
 
         protected virtual void Awake()
         {
@@ -204,6 +212,18 @@ namespace MementoMori.Enemies
         {
             EnsureModularComponents();
             if (isDead) return false;
+
+            if (isExternallyProtected)
+            {
+                if (!context.IsMemoryRend)
+                {
+                    VFXManager.Instance?.SpawnHitSparks(transform.position);
+                    return false;
+                }
+
+                isExternallyProtected = false;
+                OnExternalProtectionBroken?.Invoke(this);
+            }
 
             bool isFrontal = Mathf.Abs(context.HitDirection.x) > 0.05f && (context.HitDirection.x * facingDirection < 0f);
             bool shieldActive = hasFrontalShield && !IsGuardBroken;
