@@ -27,6 +27,7 @@ namespace MementoMori.UI
         public bool HasDoubleJump;
         public bool HasMemoryRend;
         public bool HasActiveBoss;
+        public bool IsBossCombatActive;
         public string BossName;
         public BossPhase BossPhase;
         public float BossHealthNormalized;
@@ -46,12 +47,14 @@ namespace MementoMori.UI
         [SerializeField] private Image bossHealthFillImage;
         [SerializeField] private Text bossNameText;
         [SerializeField] private Text fragmentsText;
+        [SerializeField] private Text abilitiesText;
         [SerializeField] private GameObject bossBarRoot;
 
         private PlayerStats playerStats;
         private ProgressionState progressionState;
         private BossBase activeBoss;
         private GreaterShadowBoss legacyBoss;
+        private bool lastBossCombatActive;
 
         public HudSnapshot Snapshot { get; private set; }
 
@@ -64,7 +67,8 @@ namespace MementoMori.UI
             Image bossHealthFill,
             Text bossName,
             Text fragments,
-            GameObject bossRoot)
+            GameObject bossRoot,
+            Text abilities = null)
         {
             if (healthFill != null) healthFillImage = healthFill;
             if (manaFill != null) manaFillImage = manaFill;
@@ -73,7 +77,19 @@ namespace MementoMori.UI
             if (bossName != null) bossNameText = bossName;
             if (fragments != null) fragmentsText = fragments;
             if (bossRoot != null) bossBarRoot = bossRoot;
+            if (abilities != null) abilitiesText = abilities;
             RefreshSnapshot();
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying) return;
+            bool currentCombat = (activeBoss != null && !activeBoss.IsDead && activeBoss.IsCombatActive)
+                || (legacyBoss != null && !legacyBoss.IsDead && legacyBoss.IsCombatActive);
+            if (currentCombat != lastBossCombatActive)
+            {
+                RefreshSnapshot();
+            }
         }
 
         private void Start()
@@ -184,6 +200,7 @@ namespace MementoMori.UI
             if (activeBoss != null && !activeBoss.IsDead)
             {
                 snap.HasActiveBoss = true;
+                snap.IsBossCombatActive = activeBoss.IsCombatActive;
                 snap.BossName = activeBoss.BossTitle;
                 snap.BossPhase = activeBoss.CurrentPhase;
                 snap.BossHealthNormalized = activeBoss.HealthRatio;
@@ -191,10 +208,13 @@ namespace MementoMori.UI
             else if (legacyBoss != null && !legacyBoss.IsDead)
             {
                 snap.HasActiveBoss = true;
+                snap.IsBossCombatActive = legacyBoss.IsCombatActive;
                 snap.BossName = legacyBoss.BossTitle;
                 snap.BossPhase = legacyBoss.CurrentPhase;
                 snap.BossHealthNormalized = legacyBoss.MaxHealth > 0f ? Mathf.Clamp01(legacyBoss.CurrentHealth / legacyBoss.MaxHealth) : 0f;
             }
+
+            lastBossCombatActive = snap.IsBossCombatActive;
 
             Snapshot = snap;
             ApplyToViews(snap);
@@ -208,7 +228,17 @@ namespace MementoMori.UI
             if (manaFillImage != null) manaFillImage.fillAmount = snap.ManaNormalized;
             if (postureFillImage != null) postureFillImage.fillAmount = snap.PostureNormalized;
             if (fragmentsText != null) fragmentsText.text = snap.MemoryFragmentsCount.ToString();
-            if (bossBarRoot != null) bossBarRoot.SetActive(snap.HasActiveBoss);
+            if (abilitiesText != null)
+            {
+                string badges = string.Empty;
+                if (snap.HasDash) badges += "[Dash] ";
+                if (snap.HasLightOrb) badges += "[Orbe] ";
+                if (snap.HasDoubleJump) badges += "[Doble Salto] ";
+                if (snap.HasMemoryRend) badges += "[Desgarro]";
+                abilitiesText.text = string.IsNullOrEmpty(badges) ? "Habilidades: --" : $"Habilidades: {badges.TrimEnd()}";
+            }
+            bool showBossBar = snap.HasActiveBoss && snap.IsBossCombatActive;
+            if (bossBarRoot != null) bossBarRoot.SetActive(showBossBar);
             if (bossHealthFillImage != null) bossHealthFillImage.fillAmount = snap.BossHealthNormalized;
             if (bossNameText != null) bossNameText.text = snap.BossName ?? string.Empty;
         }

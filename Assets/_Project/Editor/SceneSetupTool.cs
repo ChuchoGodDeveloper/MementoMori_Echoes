@@ -933,6 +933,8 @@ namespace MementoMori.EditorTools
             mistCol.size = new Vector2(size.x, size.y * 0.7f);
             mistCol.isTrigger = true;
             mistObj.AddComponent<ToxicMist>();
+            ToxicMistSurface surface = mistObj.AddComponent<ToxicMistSurface>();
+            surface.ApplySurfaceVisual();
         }
     }
 }

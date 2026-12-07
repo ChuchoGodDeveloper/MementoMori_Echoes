@@ -28,6 +28,7 @@ namespace MementoMori.Core
         public WorldMapUIController WorldMapController { get; private set; }
         public DialogueUIController DialogueController { get; private set; }
         public PauseSettingsUIController PauseSettingsController { get; private set; }
+        public InventoryUIController InventoryController { get; private set; }
         public EndingScreenController EndingController => endingController;
         public CombatFeedbackCoordinator FeedbackCoordinator { get; private set; }
         public RuntimeUiOverlayBuilder UiOverlayBuilder { get; private set; }
@@ -61,6 +62,8 @@ namespace MementoMori.Core
 
             GameSaveManager saveManager = GameSaveManager.GetOrCreate();
             ProgressionState state = saveManager.State;
+            state.UnlockAbility(AbilityId.Scythe);
+            state.UnlockAbility(AbilityId.Parry);
             GameObject playerGo = playerCtrl.gameObject;
 
             InputReader = GetOrAdd<PlayerInputReader>(playerGo);
@@ -106,6 +109,9 @@ namespace MementoMori.Core
             PauseSettingsController = FindOrAddUiController<PauseSettingsUIController>();
             PauseSettingsController.BindInputReader(InputReader);
 
+            InventoryController = FindOrAddUiController<InventoryUIController>();
+            InventoryController.Initialize(state, InputReader, registry);
+
             endingController = FindOrAddUiController<EndingScreenController>();
 
             DialogueController.TextSpeedMultiplier = PauseSettingsController.Accessibility.TextSpeedMultiplier;
@@ -117,7 +123,9 @@ namespace MementoMori.Core
                 WorldMapController,
                 DialogueController,
                 PauseSettingsController,
-                endingController);
+                endingController,
+                InventoryController,
+                combat);
 
             FeedbackCoordinator = GetOrAdd<CombatFeedbackCoordinator>(gameObject);
             FeedbackCoordinator.Bind(stats, combat, PauseSettingsController);
