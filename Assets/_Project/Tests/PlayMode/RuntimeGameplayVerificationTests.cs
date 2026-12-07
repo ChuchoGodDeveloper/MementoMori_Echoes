@@ -40,6 +40,75 @@ namespace MementoMori.PlayModeTests
             yield return VerifySceneInPlayMode("TorreonDelJuicio");
         }
 
+        [UnityTest]
+        public IEnumerator PlayMode_AllScenes_FloorStepDowns_SealedWithSolidSubsoil_AndFallKillZonePresent()
+        {
+            foreach (string sceneName in PlayableSceneNames)
+            {
+                SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+                for (int i = 0; i < 10; i++) yield return null;
+                yield return new WaitForFixedUpdate();
+                Physics2D.SyncTransforms();
+
+                var floorColliders = new List<BoxCollider2D>();
+                float minX = float.PositiveInfinity;
+                float maxX = float.NegativeInfinity;
+                float minY = float.PositiveInfinity;
+
+                foreach (BoxCollider2D col in Object.FindObjectsByType<BoxCollider2D>(FindObjectsInactive.Exclude))
+                {
+                    if (col == null || !col.enabled || col.isTrigger) continue;
+                    if (!col.gameObject.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase)) continue;
+                    floorColliders.Add(col);
+                    minX = Mathf.Min(minX, col.bounds.min.x);
+                    maxX = Mathf.Max(maxX, col.bounds.max.x);
+                    minY = Mathf.Min(minY, col.bounds.min.y);
+                }
+
+                // Check every adjacent step-down between two Floor_* platforms
+                for (int i = 0; i < floorColliders.Count; i++)
+                {
+                    for (int j = 0; j < floorColliders.Count; j++)
+                    {
+                        if (i == j) continue;
+                        Bounds hb = floorColliders[i].bounds;
+                        Bounds lb = floorColliders[j].bounds;
+                        if (hb.min.y <= lb.max.y + 0.1f) continue;
+
+                        bool lowOnRight = Mathf.Abs(hb.max.x - lb.min.x) <= 0.3f;
+                        bool lowOnLeft = Mathf.Abs(lb.max.x - hb.min.x) <= 0.3f;
+                        if (!lowOnRight && !lowOnLeft) continue;
+
+                        float rayStartX = lowOnRight ? hb.max.x + 0.5f : hb.min.x - 0.5f;
+                        Vector2 dir = lowOnRight ? Vector2.left : Vector2.right;
+                        float rayY = Mathf.Min(hb.min.y - 0.15f, lb.max.y + 0.45f);
+                        RaycastHit2D[] hits = Physics2D.RaycastAll(new Vector2(rayStartX, rayY), dir, 1.5f);
+                        bool hitSolid = false;
+                        foreach (RaycastHit2D h in hits)
+                        {
+                            if (h.collider != null && !h.collider.isTrigger && h.collider.GetComponentInParent<PlayerController2D>() == null)
+                            {
+                                hitSolid = true;
+                                break;
+                            }
+                        }
+
+                        Assert.IsTrue(hitSolid,
+                            $"{sceneName}: Unsealed step-down between {floorColliders[i].name} ({hb}) and {floorColliders[j].name} ({lb}) at rayY={rayY:F2}.");
+                    }
+                }
+
+                FallKillZone killZone = Object.FindAnyObjectByType<FallKillZone>();
+                Assert.IsNotNull(killZone, $"{sceneName}: Missing FallKillZone safety trigger.");
+                BoxCollider2D kzCol = killZone.GetComponent<BoxCollider2D>();
+                Assert.IsNotNull(kzCol);
+                Assert.IsTrue(kzCol.isTrigger, $"{sceneName}: FallKillZone collider must be isTrigger.");
+                Assert.LessOrEqual(kzCol.bounds.min.x, minX, $"{sceneName}: FallKillZone does not cover left edge of level.");
+                Assert.GreaterOrEqual(kzCol.bounds.max.x, maxX, $"{sceneName}: FallKillZone does not cover right edge of level.");
+                Assert.Less(kzCol.bounds.max.y, minY, $"{sceneName}: FallKillZone must sit below lowest floor.");
+            }
+        }
+
         private static IEnumerator VerifySceneInPlayMode(string sceneName)
         {
             {

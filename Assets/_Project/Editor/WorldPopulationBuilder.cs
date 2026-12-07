@@ -616,49 +616,123 @@ namespace MementoMori.EditorTools
                 }
             }
 
-            // Add dark solid subsoil fill below every horizontal Floor_* so parallax never leaks underneath
+            // Add dark solid subsoil fill + solid BoxCollider2D below every horizontal Floor_*
+            // while respecting any playable route/collectible/enemy/acid underneath.
             Sprite subsoilTile = LoadArtSprite("Tiles_Platforms/ObsidianWall_01.png");
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            PhysicsMaterial2D zeroFrictionMat = GetOrCreateZeroFrictionMaterial();
+
+            float levelMinX = float.PositiveInfinity;
+            float levelMaxX = float.NegativeInfinity;
+            float lowestFloorY = float.PositiveInfinity;
+
+            var lowerObstacleBounds = new System.Collections.Generic.List<(Bounds bounds, bool isAcid)>();
+            foreach (ToxicMist mist in Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include))
+            {
+                if (mist == null) continue;
+                SpriteRenderer msr = mist.GetComponent<SpriteRenderer>();
+                if (msr == null) continue;
+                Vector2 half = msr.size * 0.5f;
+                lowerObstacleBounds.Add((new Bounds(mist.transform.position, new Vector3(half.x * 2f, half.y * 2f, 0.2f)), true));
+            }
+            foreach (SpriteRenderer srCheck in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
+            {
+                if (srCheck == null) continue;
+                string gName = srCheck.gameObject.name;
+                if (gName.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase)
+                    || gName.StartsWith("Plat_", System.StringComparison.OrdinalIgnoreCase)
+                    || gName.StartsWith("MovingPlat", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    lowerObstacleBounds.Add((srCheck.bounds, false));
+                }
+            }
+            foreach (EnemyBase en in Object.FindObjectsByType<EnemyBase>(FindObjectsInactive.Include))
+            {
+                if (en != null) lowerObstacleBounds.Add((new Bounds(en.transform.position, new Vector3(1.5f, 1.8f, 0.2f)), false));
+            }
+            foreach (RelicPickup rp in Object.FindObjectsByType<RelicPickup>(FindObjectsInactive.Include))
+            {
+                if (rp != null) lowerObstacleBounds.Add((new Bounds(rp.transform.position, new Vector3(1.5f, 1.5f, 0.2f)), false));
+            }
+            foreach (MemoryFragment mf in Object.FindObjectsByType<MemoryFragment>(FindObjectsInactive.Include))
+            {
+                if (mf != null) lowerObstacleBounds.Add((new Bounds(mf.transform.position, new Vector3(1.5f, 1.5f, 0.2f)), false));
+            }
+            foreach (BlueLantern bl in Object.FindObjectsByType<BlueLantern>(FindObjectsInactive.Include))
+            {
+                if (bl != null) lowerObstacleBounds.Add((new Bounds(bl.transform.position, new Vector3(1.5f, 1.8f, 0.2f)), false));
+            }
+
             if (subsoilTile != null)
             {
-                ToxicMist[] sceneMists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
                 foreach (SpriteRenderer floorSr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
                 {
                     if (floorSr == null || !floorSr.gameObject.name.StartsWith("Floor_", System.StringComparison.OrdinalIgnoreCase)) continue;
                     Bounds fb = floorSr.bounds;
                     if (fb.size.x < 1f) continue;
 
-                    float fillDepth = 14f;
-                    foreach (ToxicMist mist in sceneMists)
-                    {
-                        if (mist == null) continue;
-                        SpriteRenderer msr = mist.GetComponent<SpriteRenderer>();
-                        if (msr == null) continue;
-                        Vector2 mCenter = mist.transform.position;
-                        Vector2 mHalf = msr.size * 0.5f;
-                        float mMinX = mCenter.x - mHalf.x;
-                        float mMaxX = mCenter.x + mHalf.x;
-                        float mMaxY = mCenter.y + mHalf.y;
+                    levelMinX = Mathf.Min(levelMinX, fb.min.x);
+                    levelMaxX = Mathf.Max(levelMaxX, fb.max.x);
+                    lowestFloorY = Mathf.Min(lowestFloorY, fb.min.y);
 
-                        bool sameXSpan = fb.min.x < mMaxX && fb.max.x > mMinX;
-                        if (sameXSpan && mMaxY < fb.min.y)
+                    float subMinX = fb.min.x;
+                    float subMaxX = fb.max.x;
+                    float fillDepth = 14f;
+                    foreach (var entry in lowerObstacleBounds)
+                    {
+                        Bounds b = entry.bounds;
+                        if (Vector2.Distance(b.center, fb.center) < 0.1f && Mathf.Abs(b.size.x - fb.size.x) < 0.1f) continue;
+                        float overlapMin = Mathf.Max(subMinX, b.min.x);
+                        float overlapMax = Mathf.Min(subMaxX, b.max.x);
+                        float overlapWidth = overlapMax - overlapMin;
+                        if (overlapWidth > 0.1f && b.max.y < fb.min.y)
                         {
-                            float gapToAcid = fb.min.y - mMaxY;
-                            fillDepth = Mathf.Min(fillDepth, Mathf.Max(0f, gapToAcid - 0.25f));
+                            // If a lower route only clips <= 1.5u at one edge (e.g., Floor_Forest_RuinsOut over Floor_Forest_SubAmbush),
+                            // trim that edge of Subsoil so the rest of the floor stays sealed down to -14u.
+                            if (!entry.isAcid && overlapWidth <= 1.5f && (subMaxX - subMinX) > 4f)
+                            {
+                                if (Mathf.Abs(overlapMin - subMinX) < 0.25f) subMinX = overlapMax + 0.05f;
+                                else if (Mathf.Abs(overlapMax - subMaxX) < 0.25f) subMaxX = overlapMin - 0.05f;
+                                continue;
+                            }
+                            float clearance = entry.isAcid ? 0.25f : 5.0f;
+                            float allowed = (fb.min.y - b.max.y) - clearance;
+                            fillDepth = Mathf.Min(fillDepth, Mathf.Max(0f, allowed));
                         }
                     }
-                    if (fillDepth < 0.2f) continue;
+                    float subWidth = subMaxX - subMinX;
+                    if (fillDepth < 0.25f || subWidth < 0.5f) continue;
 
                     GameObject subGo = new GameObject($"Subsoil_{floorSr.gameObject.name}");
                     subGo.transform.SetParent(root, false);
-                    subGo.transform.position = new Vector3(fb.center.x, fb.min.y - fillDepth * 0.5f + 0.05f, 0f);
+                    if (groundLayer >= 0) subGo.layer = groundLayer;
+                    subGo.transform.position = new Vector3((subMinX + subMaxX) * 0.5f, fb.min.y - fillDepth * 0.5f, 0f);
                     SpriteRenderer subSr = subGo.AddComponent<SpriteRenderer>();
                     subSr.sprite = subsoilTile;
                     subSr.drawMode = SpriteDrawMode.Tiled;
-                    subSr.size = new Vector2(fb.size.x, fillDepth);
+                    subSr.size = new Vector2(subWidth, fillDepth);
                     subSr.color = new Color(0.20f, 0.18f, 0.23f, 1f);
                     subSr.sortingLayerName = "Default";
                     subSr.sortingOrder = -1;
+
+                    BoxCollider2D subCol = subGo.AddComponent<BoxCollider2D>();
+                    subCol.isTrigger = false;
+                    subCol.offset = Vector2.zero;
+                    subCol.size = subSr.size;
+                    if (zeroFrictionMat != null) subCol.sharedMaterial = zeroFrictionMat;
                 }
+            }
+
+            if (!float.IsPositiveInfinity(levelMinX) && !float.IsPositiveInfinity(lowestFloorY))
+            {
+                GameObject killGo = new GameObject("FallKillZone_VoidSafety");
+                killGo.transform.SetParent(root, false);
+                float spanWidth = Mathf.Max(40f, (levelMaxX - levelMinX) + 48f);
+                killGo.transform.position = new Vector3((levelMinX + levelMaxX) * 0.5f, lowestFloorY - 7.5f, 0f);
+                BoxCollider2D killCol = killGo.AddComponent<BoxCollider2D>();
+                killCol.isTrigger = true;
+                killCol.size = new Vector2(spanWidth, 4f);
+                killGo.AddComponent<FallKillZone>();
             }
 
             bool isVerticalTower = string.Equals(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, "TorreonDelJuicio", System.StringComparison.Ordinal);
@@ -771,6 +845,27 @@ namespace MementoMori.EditorTools
             sr.sortingLayerName = "Default";
             sr.sortingOrder = sortingOrder;
             return go;
+        }
+
+        private static PhysicsMaterial2D GetOrCreateZeroFrictionMaterial()
+        {
+            const string folder = "Assets/_Project/Physics";
+            const string path = folder + "/SubsoilNoFriction.physicsMaterial2D";
+            PhysicsMaterial2D existing = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(path);
+            if (existing != null) return existing;
+
+            if (!AssetDatabase.IsValidFolder(folder))
+            {
+                AssetDatabase.CreateFolder("Assets/_Project", "Physics");
+            }
+            var mat = new PhysicsMaterial2D("SubsoilNoFriction")
+            {
+                friction = 0f,
+                bounciness = 0f
+            };
+            AssetDatabase.CreateAsset(mat, path);
+            AssetDatabase.SaveAssets();
+            return mat;
         }
 
         private static void EnsureProceduralAnimator(GameObject go)
