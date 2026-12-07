@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "[pre-commit] Ejecutando higiene rápida del repositorio Unity..."
+if command -v python >/dev/null 2>&1; then
+    PY=python
+elif command -v python3 >/dev/null 2>&1; then
+    PY=python3
+else
+    echo "[pre-commit] ERROR: Python no encontrado en PATH." >&2
+    exit 1
+fi
+
+"$PY" scripts/unity_repo_hygiene.py
+echo "[pre-commit] OK."

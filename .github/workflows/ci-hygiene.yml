@@ -1,0 +1,46 @@
+name: CI Hygiene & Workflow Lint
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "release/**"
+      - "feature/**"
+      - "fix/**"
+      - "chore/**"
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  unity-hygiene:
+    name: Unity Repo Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Unity repository hygiene checks
+        run: python3 scripts/unity_repo_hygiene.py
+
+  actionlint:
+    name: Actionlint Workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run actionlint
+        uses: rhysd/actionlint@v1.7.7

@@ -154,7 +154,36 @@ namespace MementoMori.Persistence
                     sb.Append(c);
                 }
             }
-            return sb.ToString();
+            string sanitized = sb.ToString();
+            if (sanitized.Length > 64)
+            {
+                sanitized = sanitized.Substring(0, 64);
+            }
+
+            if (IsReservedWindowsName(sanitized))
+            {
+                sanitized = "slot_" + sanitized;
+            }
+
+            return sanitized;
+        }
+
+        private static bool IsReservedWindowsName(string name)
+        {
+            switch (name.ToUpperInvariant())
+            {
+                case "CON":
+                case "PRN":
+                case "AUX":
+                case "NUL":
+                case "COM1": case "COM2": case "COM3": case "COM4": case "COM5":
+                case "COM6": case "COM7": case "COM8": case "COM9":
+                case "LPT1": case "LPT2": case "LPT3": case "LPT4": case "LPT5":
+                case "LPT6": case "LPT7": case "LPT8": case "LPT9":
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static void DeleteIfExists(string path)
