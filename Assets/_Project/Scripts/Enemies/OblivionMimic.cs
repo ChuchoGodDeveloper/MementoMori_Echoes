@@ -20,6 +20,19 @@ namespace MementoMori.Enemies
         [SerializeField] private float attackCooldown = 0.95f;
         [SerializeField] private string rewardEchoId = "echo_mimic_fang";
         [SerializeField] private int bonusFragments = 1;
+        [SerializeField] private Sprite lurkingSprite;
+        [SerializeField] private Sprite attackSprite;
+
+        public void ConfigureMimicSprites(Sprite lurking, Sprite attack)
+        {
+            lurkingSprite = lurking;
+            attackSprite = attack;
+            if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.sprite = isRevealed && attackSprite != null ? attackSprite : lurkingSprite;
+            }
+        }
 
         private Transform playerTransform;
         private bool isRevealed = false;
@@ -122,6 +135,10 @@ namespace MementoMori.Enemies
         {
             if (isRevealed || isDead) return false;
             isRevealed = true;
+            if (spriteRenderer != null && attackSprite != null)
+            {
+                spriteRenderer.sprite = attackSprite;
+            }
             stateMachine.ChangeState(EnemyStateId.Chase);
             OnAmbushRevealed?.Invoke(this);
             return true;

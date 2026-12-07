@@ -7,6 +7,14 @@ namespace MementoMori.Core
         public static VFXManager Instance { get; private set; }
 
         [SerializeField] private Color ambientMoteColor = new Color(0.4f, 0.85f, 1f, 0.45f);
+        [SerializeField] private Sprite impactBurstSprite;
+
+        public Sprite ImpactBurstSprite => impactBurstSprite;
+
+        public void ConfigureArtSprites(Sprite burstSprite)
+        {
+            if (burstSprite != null) impactBurstSprite = burstSprite;
+        }
 
         private Material particleMaterial;
         private ParticleSystem ambientSystem;
@@ -117,6 +125,19 @@ namespace MementoMori.Core
         public void SpawnHitSparks(Vector3 pos)
         {
             SpawnBurst(pos, new Color(1f, 0.85f, 0.35f, 1f), 16, 0.28f, 6.5f, 0.16f, Vector2.up);
+            SpawnImpactSpriteFlash(pos, 0.18f, 0.85f);
+        }
+
+        private void SpawnImpactSpriteFlash(Vector3 pos, float duration, float scale)
+        {
+            if (!Application.isPlaying || impactBurstSprite == null) return;
+            GameObject flash = new GameObject("VFX_ImpactSprite");
+            flash.transform.position = pos;
+            flash.transform.localScale = Vector3.one * scale;
+            SpriteRenderer sr = flash.AddComponent<SpriteRenderer>();
+            sr.sprite = impactBurstSprite;
+            sr.sortingOrder = 12;
+            Destroy(flash, duration);
         }
 
         public void SpawnDashAfterimage(Vector3 pos)

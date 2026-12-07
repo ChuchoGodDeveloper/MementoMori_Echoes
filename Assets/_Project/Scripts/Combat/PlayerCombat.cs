@@ -19,6 +19,14 @@ namespace MementoMori.Combat
         [SerializeField] private float manaGainOnHit = 15f;
         [SerializeField] private Transform attackPoint;
         [SerializeField] private LayerMask enemyLayers;
+        [SerializeField] private Sprite[] scytheSlashSprites;
+
+        public Sprite[] ScytheSlashSprites => scytheSlashSprites;
+
+        public void ConfigureScytheSprites(params Sprite[] sprites)
+        {
+            scytheSlashSprites = sprites;
+        }
 
         private float lastAttackTime = -10f;
         private float currentAttackCooldown = 0.13f;
@@ -210,6 +218,21 @@ namespace MementoMori.Combat
                 false);
         }
 
+        private void SpawnScytheSpriteArc(Vector2 origin, int facing)
+        {
+            if (!Application.isPlaying || scytheSlashSprites == null || scytheSlashSprites.Length == 0) return;
+            Sprite chosen = scytheSlashSprites[comboStep % scytheSlashSprites.Length];
+            if (chosen == null) return;
+
+            GameObject slashGo = new GameObject("ScytheSlash_Visual");
+            slashGo.transform.position = origin;
+            slashGo.transform.localScale = new Vector3(facing, 1f, 1f);
+            SpriteRenderer sr = slashGo.AddComponent<SpriteRenderer>();
+            sr.sprite = chosen;
+            sr.sortingOrder = 11;
+            Destroy(slashGo, 0.14f);
+        }
+
         public void TriggerParry()
         {
             EnsureComponents();
@@ -310,6 +333,7 @@ namespace MementoMori.Combat
             }
 
             VFXManager.Instance?.SpawnSlashTrail(origin, slashDir);
+            SpawnScytheSpriteArc(origin, facing);
 
             Collider2D[] hits = Physics2D.OverlapCircleAll(origin, activeRange);
             bool hitAnyTarget = false;
