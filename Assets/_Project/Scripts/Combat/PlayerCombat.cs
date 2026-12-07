@@ -229,7 +229,7 @@ namespace MementoMori.Combat
             slashGo.transform.localScale = new Vector3(facing, 1f, 1f);
             SpriteRenderer sr = slashGo.AddComponent<SpriteRenderer>();
             sr.sprite = chosen;
-            sr.sortingOrder = 11;
+            sr.sortingOrder = 6;
             Destroy(slashGo, 0.14f);
         }
 

@@ -136,7 +136,7 @@ namespace MementoMori.Core
             flash.transform.localScale = Vector3.one * scale;
             SpriteRenderer sr = flash.AddComponent<SpriteRenderer>();
             sr.sprite = impactBurstSprite;
-            sr.sortingOrder = 12;
+            sr.sortingOrder = 6;
             Destroy(flash, duration);
         }
 

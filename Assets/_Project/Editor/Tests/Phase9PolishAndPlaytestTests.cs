@@ -1083,7 +1083,7 @@ namespace MementoMori.Testing
                 Assert.IsNotNull(sr.sprite, $"{go.name} missing Sprite");
                 string path = UnityEditor.AssetDatabase.GetAssetPath(sr.sprite);
                 Assert.IsFalse(path.StartsWith("Assets/_Project/Sprites/"), $"{go.name} still uses legacy sprite: {path}");
-                Debug.Log($"[BosqueArtAudit] {go.name}: sprite={sr.sprite.name}, bounds.size={sr.bounds.size}, bounds.min.y={sr.bounds.min.y:F3}, sortingOrder={sr.sortingOrder}");
+                Debug.Log($"[BosqueArtAudit] {go.name}: sprite={sr.sprite.name}, pos.y={go.transform.position.y:F3}, bounds.size={sr.bounds.size}, sortingOrder={sr.sortingOrder}");
             }
 
             foreach (Animator anim in player.GetComponentsInChildren<Animator>(true))
@@ -1100,6 +1100,7 @@ namespace MementoMori.Testing
             foreach (GameObject prop in groundedProps)
             {
                 SpriteRenderer sr = prop.GetComponent<SpriteRenderer>();
+                Assert.Greater(sr.sortingOrder, 0, $"{prop.name} must render above Ground (sortingOrder > 0).");
                 float x = prop.transform.position.x;
                 float bestFloorY = float.NegativeInfinity;
                 foreach (Collider2D col in allCols)
@@ -1107,23 +1108,30 @@ namespace MementoMori.Testing
                     if (col.isTrigger || col.GetComponent<EnemyBase>() != null || col.GetComponent<PlayerController2D>() != null) continue;
                     if (col.gameObject == prop) continue;
                     Bounds b = col.bounds;
-                    if (x >= b.min.x - 0.25f && x <= b.max.x + 0.25f && b.max.y <= sr.bounds.min.y + 0.5f && b.max.y > bestFloorY)
+                    if (x >= b.min.x - 0.25f && x <= b.max.x + 0.25f && b.max.y <= prop.transform.position.y + 0.5f && b.max.y > bestFloorY)
                     {
                         bestFloorY = b.max.y;
                     }
                 }
                 Assert.IsFalse(float.IsNegativeInfinity(bestFloorY), $"{prop.name} has no floor below!");
-                Assert.LessOrEqual(Mathf.Abs(sr.bounds.min.y - bestFloorY), 0.05f, $"{prop.name} floating gap: minY={sr.bounds.min.y}, floorY={bestFloorY}");
+                Assert.LessOrEqual(Mathf.Abs(prop.transform.position.y - bestFloorY), 0.02f, $"{prop.name} pivot gap: pos.y={prop.transform.position.y}, floorY={bestFloorY}");
+                Debug.Log($"[BosqueArtAudit] Grounded {prop.name}: transform.position.y={prop.transform.position.y:F3}, floorY={bestFloorY:F3}, sortingOrder={sr.sortingOrder}");
             }
 
             bool foundNewGround = false;
             foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
             {
-                if (sr.sprite != null && sr.sprite.name.StartsWith("ForestGroundTile"))
+                if (sr.sprite == null) continue;
+                if (sr.gameObject.name.IndexOf("Wall", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    Assert.IsFalse(sr.sprite.name.StartsWith("ForestGroundTile"), $"Vertical wall {sr.gameObject.name} must not use ForestGroundTile moss grass.");
+                    Assert.AreEqual(0, sr.sortingOrder, $"Wall {sr.gameObject.name} sortingOrder must be 0.");
+                }
+                if (sr.sprite.name.StartsWith("ForestGroundTile"))
                 {
                     foundNewGround = true;
-                    Debug.Log($"[BosqueArtAudit] Ground={sr.gameObject.name}: sprite={sr.sprite.name}, bounds.size={sr.bounds.size}, bounds.min.y={sr.bounds.min.y:F3}, sortingOrder={sr.sortingOrder}");
-                    break;
+                    Assert.AreEqual(0, sr.sortingOrder, $"Ground {sr.gameObject.name} sortingOrder must be 0.");
+                    Debug.Log($"[BosqueArtAudit] Ground={sr.gameObject.name}: sprite={sr.sprite.name}, pos.y={sr.transform.position.y:F3}, sortingOrder={sr.sortingOrder}");
                 }
             }
             Assert.IsTrue(foundNewGround, "No ForestGroundTile ground sprite found in Bosque.");
