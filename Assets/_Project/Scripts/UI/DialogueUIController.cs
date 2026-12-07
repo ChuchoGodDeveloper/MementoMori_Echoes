@@ -20,6 +20,7 @@ namespace MementoMori.UI
         private readonly DialogueRunner runner = new DialogueRunner();
         private ProgressionState boundState;
         private readonly List<DialogueChoice> availableChoices = new List<DialogueChoice>();
+        private bool eventsSubscribed = false;
 
         public bool IsOpen { get; private set; }
         public string CurrentSpeaker => runner.CurrentNode != null ? runner.CurrentNode.Speaker : string.Empty;
@@ -31,18 +32,30 @@ namespace MementoMori.UI
 
         private void Awake()
         {
-            runner.OnNodeEntered += HandleNodeEntered;
-            runner.OnDialogueEnded += HandleDialogueEnded;
+            EnsureSubscribed();
         }
 
         private void OnDestroy()
         {
-            runner.OnNodeEntered -= HandleNodeEntered;
-            runner.OnDialogueEnded -= HandleDialogueEnded;
+            if (eventsSubscribed)
+            {
+                runner.OnNodeEntered -= HandleNodeEntered;
+                runner.OnDialogueEnded -= HandleDialogueEnded;
+                eventsSubscribed = false;
+            }
+        }
+
+        private void EnsureSubscribed()
+        {
+            if (eventsSubscribed) return;
+            runner.OnNodeEntered += HandleNodeEntered;
+            runner.OnDialogueEnded += HandleDialogueEnded;
+            eventsSubscribed = true;
         }
 
         public bool StartDialogue(DialogueTree tree, ProgressionState state = null)
         {
+            EnsureSubscribed();
             boundState = state ?? (GameSaveManager.Instance != null ? GameSaveManager.Instance.State : null);
             bool started = runner.StartDialogue(tree, boundState);
             if (!started)
