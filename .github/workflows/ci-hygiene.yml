@@ -1,6 +1,7 @@
 name: CI Hygiene & Workflow Lint
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
