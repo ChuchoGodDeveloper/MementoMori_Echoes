@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Project/Scenes/MainMenu.unity
+    guid: d381eb3bcdfe10647a1237d128a97f38
+  - enabled: 1
+    path: Assets/_Project/Scenes/BosqueDelOlvido_Tutorial.unity
+    guid: 8d77dc7ce0bf12044bcd7b981aae18c9
+  - enabled: 1
+    path: Assets/_Project/Scenes/CavernasDelLamento.unity
+    guid: af8cdfbb8d4eb364ba4fffafcadbf4f5
+  - enabled: 1
+    path: Assets/_Project/Scenes/TorreonDelJuicio.unity
+    guid: 60ab1c125fbe32640852eba90f64997b
+  m_configObjects: {}
