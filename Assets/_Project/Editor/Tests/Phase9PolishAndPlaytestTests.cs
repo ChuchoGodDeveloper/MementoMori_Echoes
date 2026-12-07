@@ -789,6 +789,269 @@ namespace MementoMori.Testing
             state2.SetNarrativeFlag(GuardianDialogueFactory.FlagGuardianTruth);
             Assert.AreEqual(EndingId.Ending2_DawnOfMemory, EndingResolver.Resolve(state2).Ending);
         }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_WithLegacyGameHud_UsesCompactModeAndHidesDuplicateBars()
+        {
+            GameObject root = new GameObject("TestCompactHud");
+            try
+            {
+                root.AddComponent<GameHUD>();
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                Assert.IsTrue(builder.IsCompactHudMode);
+                Assert.IsFalse(builder.HealthBarRoot.activeSelf);
+                Assert.IsFalse(builder.ManaBarRoot.activeSelf);
+                Assert.LessOrEqual(builder.HudPanelRoot.GetComponent<RectTransform>().anchoredPosition.y, -140f);
+                Assert.IsTrue(builder.AbilitiesText.gameObject.activeSelf);
+                Assert.IsNotNull(builder.InventoryPanelRoot);
+                Assert.IsNotNull(builder.CombatManualPanel);
+                Assert.IsNotNull(builder.PauseControlsSection);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_BossBar_HiddenOutOfCombat_AndVisibleInCombat()
+        {
+            GameObject root = new GameObject("TestBossBarVisibility");
+            GameObject bossGo = new GameObject("TestBoss");
+            try
+            {
+                bossGo.AddComponent<BoxCollider2D>();
+                bossGo.AddComponent<Rigidbody2D>();
+                ThresholdCaptainBoss boss = bossGo.AddComponent<ThresholdCaptainBoss>();
+
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                hud.BindBoss(boss);
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending);
+
+                Assert.IsTrue(hud.Snapshot.HasActiveBoss);
+                Assert.IsFalse(hud.Snapshot.IsBossCombatActive);
+                Assert.IsFalse(builder.BossPanelRoot.activeSelf);
+
+                boss.StartEncounter();
+                hud.RefreshSnapshot();
+                Assert.IsTrue(hud.Snapshot.IsBossCombatActive);
+                Assert.IsTrue(builder.BossPanelRoot.activeSelf);
+
+                boss.TakeHit(new DamageContext { Damage = 10000f, BypassesShield = true, IsMemoryRend = true });
+                Assert.IsFalse(builder.BossPanelRoot.activeSelf);
+            }
+            finally
+            {
+                if (bossGo != null) Object.DestroyImmediate(bossGo);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_BossBar_IsHiddenOnSceneInit(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            Assert.IsNotNull(bootstrapper.UiOverlayBuilder.BossPanelRoot);
+            Assert.IsFalse(bootstrapper.UiOverlayBuilder.BossPanelRoot.activeSelf, $"{scenePath}: Boss bar must stay hidden before boss combat.");
+        }
+
+        [Test]
+        public void PlayerInputReader_SupportsJumpWithWAndUpArrowAndCustomKeyRemap()
+        {
+            var kb = new CustomKeybindings();
+            PlayerInputFrame wFrame = PlayerInputReader.EvaluateCustomKeyboardMouse(
+                kb, _ => false, k => k == KeyCode.W, _ => false, 0f, false, false);
+            PlayerInputFrame upFrame = PlayerInputReader.EvaluateCustomKeyboardMouse(
+                kb, _ => false, k => k == KeyCode.UpArrow, _ => false, 0f, false, false);
+
+            Assert.IsTrue(wFrame.JumpPressed);
+            Assert.IsTrue(upFrame.JumpPressed);
+
+            kb.SetKey(KeyAction.Scythe, KeyCode.Z, persist: false);
+            PlayerInputFrame customScythe = PlayerInputReader.EvaluateCustomKeyboardMouse(
+                kb, _ => false, k => k == KeyCode.Z, _ => false, 0f, false, false);
+            Assert.IsTrue(customScythe.ScythePressed);
+
+            kb.ResetToDefault(persist: false);
+            Assert.AreEqual(KeyCode.Q, kb.GetKey(KeyAction.Scythe));
+        }
+
+        [Test]
+        public void PauseSettings_RebindAndRestoreDefaults_UpdatesReaderKeybindings()
+        {
+            GameObject root = new GameObject("TestRebind");
+            try
+            {
+                var reader = root.AddComponent<PlayerInputReader>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                pause.BindInputReader(reader);
+
+                pause.BeginRebind(KeyAction.Dash);
+                Assert.IsTrue(pause.IsListeningForRebind);
+                Assert.IsTrue(pause.TryCaptureRebindKey(KeyCode.C));
+                Assert.IsFalse(pause.IsListeningForRebind);
+                Assert.AreEqual(KeyCode.C, reader.Keybindings.GetKey(KeyAction.Dash));
+
+                pause.RestoreDefaultKeybindings();
+                Assert.AreEqual(KeyCode.LeftShift, reader.Keybindings.GetKey(KeyAction.Dash));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void ForestScene_InitialCombat_ScytheAndParryUnlocked_AndLockedOrbFiresToast()
+        {
+            EditorSceneManager.OpenScene(WorldPopulationBuilder.SceneForest, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            PlayerCombat combat = Object.FindAnyObjectByType<PlayerCombat>();
+            Assert.IsNotNull(combat);
+            Assert.IsTrue(combat.IsAbilityUnlocked(AbilityId.Scythe));
+            Assert.IsTrue(combat.IsAbilityUnlocked(AbilityId.Parry));
+
+            bool prevEnforce = combat.EnforceAbilityProgression;
+            combat.EnforceAbilityProgression = true;
+            try
+            {
+                GameSaveManager.Instance.State.LoadFrom(SaveData.CreateDefault());
+                GameSaveManager.Instance.State.UnlockAbility(AbilityId.Scythe);
+                GameSaveManager.Instance.State.UnlockAbility(AbilityId.Parry);
+
+                Assert.IsNull(combat.CastLightOrb());
+                Assert.IsFalse(string.IsNullOrEmpty(bootstrapper.UiOverlayBuilder.LastToastMessage));
+            }
+            finally
+            {
+                combat.EnforceAbilityProgression = prevEnforce;
+            }
+        }
+
+        [Test]
+        public void NpcGuardian_AutoTriggersDialogueOnce_OnFirstRangeEntry()
+        {
+            EditorSceneManager.OpenScene(WorldPopulationBuilder.SceneForest, OpenSceneMode.Single);
+            GameplaySceneBootstrapper bootstrapper = Object.FindAnyObjectByType<GameplaySceneBootstrapper>();
+            Assert.IsNotNull(bootstrapper);
+            bootstrapper.EnsureInitialized();
+
+            NPCGuardian guardian = Object.FindAnyObjectByType<NPCGuardian>();
+            Assert.IsNotNull(guardian);
+
+            Assert.IsFalse(guardian.HasAutoTriggeredDialogue);
+            guardian.HandlePlayerEnteredRange();
+            Assert.IsTrue(guardian.HasAutoTriggeredDialogue);
+            Assert.IsTrue(guardian.IsTalking);
+
+            for (int i = 0; i < guardian.TotalDialogueLines + 2 && guardian.IsTalking; i++)
+            {
+                guardian.TriggerDialogueInput();
+            }
+            Assert.IsFalse(guardian.IsTalking);
+
+            guardian.HandlePlayerEnteredRange();
+            Assert.IsFalse(guardian.IsTalking);
+        }
+
+        [Test]
+        public void InventoryUIController_OpensAndReflectsAbilitiesEchoesAndProgress()
+        {
+            GameObject root = new GameObject("TestInventory");
+            try
+            {
+                var state = new ProgressionState();
+                state.UnlockAbility(AbilityId.Scythe);
+                state.UnlockAbility(AbilityId.Dash);
+                state.UnlockEcho(EchoCatalog.BleedingCrystalId);
+                state.CollectFragment("inv_frag_1");
+
+                var reader = root.AddComponent<PlayerInputReader>();
+                var inv = root.AddComponent<InventoryUIController>();
+                inv.Initialize(state, reader, WorldMapRegistry.CreateDefault());
+
+                inv.ToggleInventory();
+                Assert.IsTrue(inv.IsOpen);
+                StringAssert.Contains("[ACTIVA] Guadaña de Cristal", inv.AbilitiesSummary);
+                StringAssert.Contains("[SELLADA] Desgarro de Memoria", inv.AbilitiesSummary);
+                StringAssert.Contains("Farol Azul", inv.EchoesSummary);
+                StringAssert.Contains("Fragmentos de Memoria: 1", inv.ProgressSummary);
+
+                inv.ToggleInventory();
+                Assert.IsFalse(inv.IsOpen);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RuntimeUiOverlayBuilder_ManualPanel_OpensAndClosesCleanly()
+        {
+            GameObject root = new GameObject("TestManual");
+            try
+            {
+                var hud = root.AddComponent<GameHudController>();
+                var lantern = root.AddComponent<LanternEchoMenuController>();
+                var map = root.AddComponent<WorldMapUIController>();
+                var dialogue = root.AddComponent<DialogueUIController>();
+                var pause = root.AddComponent<PauseSettingsUIController>();
+                var ending = root.AddComponent<EndingScreenController>();
+                var inv = root.AddComponent<InventoryUIController>();
+                var builder = root.AddComponent<RuntimeUiOverlayBuilder>();
+
+                builder.BuildOrBind(hud, lantern, map, dialogue, pause, ending, inv);
+                Assert.IsFalse(builder.IsManualOpen);
+                Assert.IsFalse(builder.CombatManualPanel.activeSelf);
+
+                builder.OpenManual();
+                Assert.IsTrue(builder.IsManualOpen);
+                Assert.IsTrue(builder.CombatManualPanel.activeSelf);
+
+                builder.CombatManualPanel.transform.Find("Btn_StartManual").GetComponent<Button>().onClick.Invoke();
+                Assert.IsFalse(builder.IsManualOpen);
+                Assert.IsFalse(builder.CombatManualPanel.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCaseSource(nameof(PlayableScenes))]
+        public void PlayableScene_ToxicMist_HasProceduralSurfaceComponent(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
+            foreach (ToxicMist mist in mists)
+            {
+                Assert.IsNotNull(mist.GetComponent<ToxicMistSurface>(), $"{scenePath}: {mist.name} missing ToxicMistSurface.");
+            }
+        }
     }
 }
 #endif

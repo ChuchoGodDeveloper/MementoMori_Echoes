@@ -1,8 +1,107 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MementoMori.Player
 {
+    public enum KeyAction
+    {
+        MoveLeft = 0,
+        MoveRight = 1,
+        Jump = 2,
+        Scythe = 3,
+        Parry = 4,
+        Dash = 5,
+        LightOrb = 6,
+        TacticalHeal = 7,
+        MemoryRend = 8,
+        Interact = 9,
+        Inventory = 10,
+        Map = 11,
+        Manual = 12
+    }
+
+    public class CustomKeybindings
+    {
+        private const string PrefsPrefix = "MementoMori.Keybind.";
+        private readonly Dictionary<KeyAction, KeyCode> bindings = new Dictionary<KeyAction, KeyCode>();
+
+        public event Action OnKeybindingsChanged;
+
+        public CustomKeybindings()
+        {
+            ResetToDefault(persist: false);
+        }
+
+        public static KeyCode GetDefaultKey(KeyAction action)
+        {
+            return action switch
+            {
+                KeyAction.MoveLeft => KeyCode.A,
+                KeyAction.MoveRight => KeyCode.D,
+                KeyAction.Jump => KeyCode.Space,
+                KeyAction.Scythe => KeyCode.Q,
+                KeyAction.Parry => KeyCode.R,
+                KeyAction.Dash => KeyCode.LeftShift,
+                KeyAction.LightOrb => KeyCode.E,
+                KeyAction.TacticalHeal => KeyCode.C,
+                KeyAction.MemoryRend => KeyCode.X,
+                KeyAction.Interact => KeyCode.F,
+                KeyAction.Inventory => KeyCode.I,
+                KeyAction.Map => KeyCode.M,
+                KeyAction.Manual => KeyCode.H,
+                _ => KeyCode.None
+            };
+        }
+
+        public KeyCode GetKey(KeyAction action)
+        {
+            return bindings.TryGetValue(action, out KeyCode key) ? key : GetDefaultKey(action);
+        }
+
+        public void SetKey(KeyAction action, KeyCode key, bool persist = true)
+        {
+            if (key == KeyCode.None) return;
+            bindings[action] = key;
+            if (persist)
+            {
+                PlayerPrefs.SetInt(PrefsPrefix + action, (int)key);
+                PlayerPrefs.Save();
+            }
+            OnKeybindingsChanged?.Invoke();
+        }
+
+        public void ResetToDefault(bool persist = true)
+        {
+            foreach (KeyAction action in Enum.GetValues(typeof(KeyAction)))
+            {
+                KeyCode def = GetDefaultKey(action);
+                bindings[action] = def;
+                if (persist)
+                {
+                    PlayerPrefs.SetInt(PrefsPrefix + action, (int)def);
+                }
+            }
+            if (persist) PlayerPrefs.Save();
+            OnKeybindingsChanged?.Invoke();
+        }
+
+        public void LoadFromPrefs()
+        {
+            foreach (KeyAction action in Enum.GetValues(typeof(KeyAction)))
+            {
+                string prefKey = PrefsPrefix + action;
+                if (PlayerPrefs.HasKey(prefKey))
+                {
+                    int saved = PlayerPrefs.GetInt(prefKey, (int)GetDefaultKey(action));
+                    if (Enum.IsDefined(typeof(KeyCode), saved) && (KeyCode)saved != KeyCode.None)
+                    {
+                        bindings[action] = (KeyCode)saved;
+                    }
+                }
+            }
+        }
+    }
     /// <summary>
     /// Snapshot inmutable de entrada por frame desacoplado de UnityEngine.Input.
     /// </summary>
@@ -26,6 +125,7 @@ namespace MementoMori.Player
     /// Lector de entrada multi-perfil (Teclado+Ratón, Teclado a Dos Manos y Mando).
     /// Soporta inyección determinista de frames para pruebas unitarias.
     /// </summary>
+    [DefaultExecutionOrder(-50)]
     public class PlayerInputReader : MonoBehaviour
     {
         public const string ProfilePrefsKey = "MementoMori.ControlProfile";
@@ -36,12 +136,14 @@ namespace MementoMori.Player
         private PlayerInputFrame injectedFrame;
 
         public ControlProfile ActiveProfile => activeProfile;
+        public CustomKeybindings Keybindings { get; } = new CustomKeybindings();
         public PlayerInputFrame CurrentFrame { get; private set; }
 
         public event Action<ControlProfile> OnProfileChanged;
 
         private void Awake()
         {
+            Keybindings.LoadFromPrefs();
             if (PlayerPrefs.HasKey(ProfilePrefsKey))
             {
                 int saved = PlayerPrefs.GetInt(ProfilePrefsKey, (int)ControlProfile.KeyboardMouse);
@@ -50,6 +152,19 @@ namespace MementoMori.Player
                     activeProfile = (ControlProfile)saved;
                 }
             }
+        }
+
+        private void Update()
+        {
+            if (Application.isPlaying)
+            {
+                ReadFrame();
+            }
+        }
+
+        public void ResetKeybindingsToDefault(bool persist = true)
+        {
+            Keybindings.ResetToDefault(persist);
         }
 
         public void SetProfile(ControlProfile profile, bool persist = true)
@@ -105,18 +220,54 @@ namespace MementoMori.Player
             try { jumpHeld = Input.GetButton("Jump"); } catch (ArgumentException) { }
             try { rightTrigger = Input.GetAxisRaw("Fire1") > 0.5f; } catch (ArgumentException) { }
 
-            CurrentFrame = EvaluateProfileKeys(
-                activeProfile,
-                Input.GetKey,
-                Input.GetKeyDown,
-                Input.GetMouseButtonDown,
-                axisH,
-                axisV,
-                jumpDown,
-                jumpHeld,
-                rightTrigger);
+            CurrentFrame = activeProfile == ControlProfile.KeyboardMouse
+                ? EvaluateCustomKeyboardMouse(Keybindings, Input.GetKey, Input.GetKeyDown, Input.GetMouseButtonDown, axisH, jumpDown, jumpHeld)
+                : EvaluateProfileKeys(
+                    activeProfile,
+                    Input.GetKey,
+                    Input.GetKeyDown,
+                    Input.GetMouseButtonDown,
+                    axisH,
+                    axisV,
+                    jumpDown,
+                    jumpHeld,
+                    rightTrigger);
 
             return CurrentFrame;
+        }
+
+        public static PlayerInputFrame EvaluateCustomKeyboardMouse(
+            CustomKeybindings keybindings,
+            Func<KeyCode, bool> isKeyHeld,
+            Func<KeyCode, bool> isKeyDown,
+            Func<int, bool> isMouseDown,
+            float axisH,
+            bool axisJumpDown,
+            bool axisJumpHeld)
+        {
+            CustomKeybindings kb = keybindings ?? new CustomKeybindings();
+            var frame = new PlayerInputFrame();
+
+            float kmH = axisH;
+            if (isKeyHeld(kb.GetKey(KeyAction.MoveRight)) || isKeyHeld(KeyCode.RightArrow)) kmH = 1f;
+            else if (isKeyHeld(kb.GetKey(KeyAction.MoveLeft)) || isKeyHeld(KeyCode.LeftArrow)) kmH = -1f;
+            frame.MoveHorizontal = Mathf.Clamp(kmH, -1f, 1f);
+
+            KeyCode jumpKey = kb.GetKey(KeyAction.Jump);
+            frame.JumpPressed = axisJumpDown || isKeyDown(jumpKey) || isKeyDown(KeyCode.W) || isKeyDown(KeyCode.UpArrow) || isKeyDown(KeyCode.Space);
+            frame.JumpHeld = axisJumpHeld || isKeyHeld(jumpKey) || isKeyHeld(KeyCode.W) || isKeyHeld(KeyCode.UpArrow) || isKeyHeld(KeyCode.Space);
+
+            frame.DashPressed = isKeyDown(kb.GetKey(KeyAction.Dash)) || isKeyDown(KeyCode.RightShift);
+            frame.ScythePressed = isKeyDown(kb.GetKey(KeyAction.Scythe)) || isMouseDown(0);
+            frame.LightOrbPressed = isKeyDown(kb.GetKey(KeyAction.LightOrb)) || isMouseDown(1);
+            frame.ParryPressed = isKeyDown(kb.GetKey(KeyAction.Parry));
+            frame.TacticalHealPressed = isKeyDown(kb.GetKey(KeyAction.TacticalHeal));
+            frame.MemoryRendPressed = isKeyDown(kb.GetKey(KeyAction.MemoryRend));
+            frame.InteractPressed = isKeyDown(kb.GetKey(KeyAction.Interact)) || isKeyDown(KeyCode.Return);
+            frame.UpHeld = isKeyHeld(KeyCode.W) || isKeyHeld(KeyCode.UpArrow);
+            frame.DownHeld = isKeyHeld(KeyCode.S) || isKeyHeld(KeyCode.DownArrow);
+
+            return frame;
         }
 
         /// <summary>

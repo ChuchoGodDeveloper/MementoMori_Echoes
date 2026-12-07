@@ -63,6 +63,7 @@ namespace MementoMori.Combat
         private float orbDamageMultiplier = 1f;
 
         public event Action OnMemoryRendExecuted;
+        public event Action<AbilityId, string> OnLockedAbilityAttempted;
 
         public bool EnforceAbilityProgression { get => enforceAbilityProgression; set => enforceAbilityProgression = value; }
         public float ScytheDamage => scytheDamage;
@@ -372,6 +373,7 @@ namespace MementoMori.Combat
             EnsureComponents();
             if (!IsAbilityUnlocked(AbilityId.LightOrb))
             {
+                OnLockedAbilityAttempted?.Invoke(AbilityId.LightOrb, "Orbe de Luz sellado — Encuentra su Reliquia en las Cavernas");
                 return null;
             }
             if (stats == null || !stats.TryConsumeMana(orbManaCost))

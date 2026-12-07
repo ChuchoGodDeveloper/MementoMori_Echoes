@@ -71,8 +71,11 @@ namespace MementoMori.UI
         private PlayerInputReader inputReader;
 
         public AccessibilitySettings Accessibility { get; } = new AccessibilitySettings();
+        public PlayerInputReader InputReader => inputReader;
         public ControlProfile ActiveProfile => inputReader != null ? inputReader.ActiveProfile : ControlProfile.KeyboardMouse;
         public bool IsOpen { get; private set; }
+        public bool IsListeningForRebind { get; private set; }
+        public KeyAction PendingRebindAction { get; private set; }
 
         public event Action<PauseSettingsUIController> OnSettingsChanged;
 
@@ -104,8 +107,38 @@ namespace MementoMori.UI
 
         public void CloseSettings()
         {
+            IsListeningForRebind = false;
             IsOpen = false;
             RefreshViews();
+        }
+
+        public void BeginRebind(KeyAction action)
+        {
+            PendingRebindAction = action;
+            IsListeningForRebind = true;
+            RefreshViews();
+            OnSettingsChanged?.Invoke(this);
+        }
+
+        public bool TryCaptureRebindKey(KeyCode key)
+        {
+            if (!IsListeningForRebind || key == KeyCode.None) return false;
+            IsListeningForRebind = false;
+            if (key != KeyCode.Escape && inputReader != null)
+            {
+                inputReader.Keybindings.SetKey(PendingRebindAction, key, persist: true);
+            }
+            RefreshViews();
+            OnSettingsChanged?.Invoke(this);
+            return true;
+        }
+
+        public void RestoreDefaultKeybindings()
+        {
+            IsListeningForRebind = false;
+            inputReader?.ResetKeybindingsToDefault(persist: true);
+            RefreshViews();
+            OnSettingsChanged?.Invoke(this);
         }
 
         public void SetControlProfile(ControlProfile profile)

@@ -75,6 +75,7 @@ namespace MementoMori.EditorTools
 
             CreateEnemy<ThresholdCaptainBoss>(root, "Boss_ThresholdCaptain", new Vector3(108f, 2.8f, 0f), flying: false, size: new Vector2(1.8f, 2.6f));
 
+            UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -102,6 +103,7 @@ namespace MementoMori.EditorTools
 
             CreateEnemy<AshWeaverBoss>(root, "Boss_AshWeaver", new Vector3(152f, 3.8f, 0f), flying: true, size: new Vector2(2.0f, 2.6f));
 
+            UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -128,7 +130,23 @@ namespace MementoMori.EditorTools
 
             CreateEnemy<PrimevalEchoBoss>(root, "Boss_PrimevalEcho", new Vector3(1f, 102.5f, 0f), flying: true, size: new Vector2(2.0f, 2.8f));
 
+            UpgradeToxicMistVisuals();
             EditorSceneManager.SaveScene(scene);
+        }
+
+        private static void UpgradeToxicMistVisuals()
+        {
+            ToxicMist[] mists = Object.FindObjectsByType<ToxicMist>(FindObjectsInactive.Include);
+            foreach (ToxicMist mist in mists)
+            {
+                if (mist == null) continue;
+                ToxicMistSurface surface = mist.GetComponent<ToxicMistSurface>();
+                if (surface == null)
+                {
+                    surface = mist.gameObject.AddComponent<ToxicMistSurface>();
+                }
+                surface.ApplySurfaceVisual();
+            }
         }
 
         private static Transform ResetExpansionRoot(Scene scene)

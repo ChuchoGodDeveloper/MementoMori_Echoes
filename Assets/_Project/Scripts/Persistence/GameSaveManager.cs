@@ -46,7 +46,10 @@ namespace MementoMori.Persistence
             }
 
             var go = new GameObject(nameof(GameSaveManager));
-            return go.AddComponent<GameSaveManager>();
+            var created = go.AddComponent<GameSaveManager>();
+            Instance = created;
+            created.EnsureInitialized();
+            return created;
         }
 
         private void Awake()

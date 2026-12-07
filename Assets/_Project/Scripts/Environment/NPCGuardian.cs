@@ -22,9 +22,11 @@ namespace MementoMori.Environment
         private bool playerInRange = false;
         private bool isTalking = false;
         private int currentDialogueIndex = 0;
+        private bool hasAutoTriggeredDialogue = false;
 
         public bool PlayerInRange => playerInRange;
         public bool IsTalking => isTalking;
+        public bool HasAutoTriggeredDialogue => hasAutoTriggeredDialogue;
         public int CurrentDialogueIndex => currentDialogueIndex;
         public int TotalDialogueLines => dialogueLines != null ? dialogueLines.Length : 0;
 
@@ -63,9 +65,22 @@ namespace MementoMori.Environment
 
         private void OnTriggerEnter2D(Collider2D collision)
         {
-            if (collision.CompareTag("Player"))
+            if (collision != null && collision.CompareTag("Player"))
             {
-                playerInRange = true;
+                HandlePlayerEnteredRange();
+            }
+        }
+
+        public void HandlePlayerEnteredRange()
+        {
+            playerInRange = true;
+            if (!hasAutoTriggeredDialogue)
+            {
+                hasAutoTriggeredDialogue = true;
+                if (!isTalking)
+                {
+                    TriggerDialogueInput();
+                }
             }
         }
 
@@ -108,7 +123,7 @@ namespace MementoMori.Environment
                     float width = 230f;
                     float height = 30f;
                     Rect rect = new Rect(screenPos.x - width / 2, Screen.height - screenPos.y - height / 2, width, height);
-                    GUI.Box(rect, "Presiona [F] para hablar", promptStyle);
+                    GUI.Box(rect, "[F] Hablar con El Guardián", promptStyle);
                 }
             }
             else
