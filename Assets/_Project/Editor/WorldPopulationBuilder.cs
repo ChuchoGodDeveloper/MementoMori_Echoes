@@ -500,7 +500,15 @@ namespace MementoMori.EditorTools
                         {
                             sr.sprite = replacement;
                             sr.drawMode = SpriteDrawMode.Tiled;
+                            if (sr.TryGetComponent<BoxCollider2D>(out var boxCol))
+                            {
+                                sr.size = new Vector2(
+                                    Mathf.Max(sr.size.x, boxCol.size.x),
+                                    Mathf.Max(sr.size.y, boxCol.size.y));
+                            }
                             sr.color = Color.white;
+                            sr.sortingOrder = 0;
+                            Debug.Log($"[PlatformAudit] {sr.gameObject.name}: sprite={sr.sprite.name}, drawMode={sr.drawMode}, size={sr.size}, scale={sr.transform.localScale}, order={sr.sortingOrder}, tex={(sr.sprite.texture != null ? sr.sprite.texture.name : "null")}");
                         }
                     }
                 }

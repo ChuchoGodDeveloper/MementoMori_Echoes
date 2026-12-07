@@ -59,6 +59,7 @@ namespace MementoMori.EditorTools
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
+            importer.isReadable = assetPath.Contains("/Tiles_Platforms/");
 
             MeasureOpaqueBounds(assetPath, out int texWidth, out int texHeight, out int visibleHeight, out int bottomPadding);
             int effectiveVisH = visibleHeight > 4 ? visibleHeight : texHeight;
@@ -237,9 +238,13 @@ namespace MementoMori.EditorTools
             {
                 if (fileName.StartsWith("FloatingMossPlatform", StringComparison.OrdinalIgnoreCase))
                 {
-                    return texHeight / 2.20f;
+                    return texHeight / 0.50f;
                 }
-                return texHeight / 2.00f;
+                if (fileName.StartsWith("ForestGroundTile", StringComparison.OrdinalIgnoreCase))
+                {
+                    return texHeight / 1.00f;
+                }
+                return texHeight / 1.00f;
             }
 
             if (assetPath.Contains("/Weapons_Projectiles/"))

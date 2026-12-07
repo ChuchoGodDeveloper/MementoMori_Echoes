@@ -68,11 +68,12 @@ namespace MementoMori.Environment
 
             PaintSurfacePixels(0f);
 
+            float exactVerticalPpu = texHeight / Mathf.Max(0.4f, poolSize.y);
             Sprite sprite = Sprite.Create(
                 runtimeTex,
                 new Rect(0, 0, texWidth, texHeight),
                 new Vector2(0.5f, 0.5f),
-                16f,
+                exactVerticalPpu,
                 0,
                 SpriteMeshType.FullRect);
 

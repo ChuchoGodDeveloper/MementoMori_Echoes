@@ -83,6 +83,19 @@ namespace MementoMori.PlayModeTests
                         Debug.LogError(msg);
                         offenders.Add(msg);
                     }
+
+                    if ((go.name.StartsWith("Plat_") || go.name.StartsWith("Floor_") || go.name.StartsWith("MovingPlat"))
+                        && sr.sprite != null && sr.sprite.texture != null && sr.sprite.texture.isReadable)
+                    {
+                        float opaqueRatio = ComputeOpaquePixelRatio(sr.sprite, topHalfOnly: false);
+                        float topHalfRatio = ComputeOpaquePixelRatio(sr.sprite, topHalfOnly: true);
+                        if (opaqueRatio < 0.45f || topHalfRatio < 0.75f)
+                        {
+                            string msg = $"[PlayModeColliderAudit][TRANSPARENT_TILE] {sceneName} -> {hierarchy} sprite={sr.sprite.name} overall={opaqueRatio:P1} topHalf={topHalfRatio:P1}";
+                            Debug.LogError(msg);
+                            offenders.Add(msg);
+                        }
+                    }
                 }
 
                 Assert.IsEmpty(offenders, $"{sceneName} has {offenders.Count} solid collider issues in PlayMode:\n{string.Join("\n", offenders)}");
@@ -107,6 +120,13 @@ namespace MementoMori.PlayModeTests
                     Assert.IsNotNull(mistSr, $"{sceneName}: {mist.name} missing SpriteRenderer.");
                     Assert.IsNotNull(mistSr.sprite, $"{sceneName}: {mist.name} has null sprite in PlayMode.");
                     Assert.Less(mistSr.sortingOrder, 0, $"{sceneName}: {mist.name} sortingOrder must be < 0.");
+                    Assert.LessOrEqual(mistSr.size.y, mistSr.sprite.bounds.size.y + 0.05f,
+                        $"{sceneName}: {mist.name} vertical size ({mistSr.size.y}) exceeds sprite height ({mistSr.sprite.bounds.size.y}), causing vertical tile repeat.");
+                    foreach (Transform child in mist.transform)
+                    {
+                        Assert.IsNull(child.GetComponent<SpriteRenderer>(),
+                            $"{sceneName}: {mist.name} child {child.name} must not have an extra SpriteRenderer.");
+                    }
 
                     ParticleSystem ps = mist.GetComponentInChildren<ParticleSystem>();
                     Assert.IsNotNull(ps, $"{sceneName}: {mist.name} missing bubble ParticleSystem.");
@@ -232,6 +252,30 @@ namespace MementoMori.PlayModeTests
         private static bool IsVisible(SpriteRenderer sr)
         {
             return sr != null && sr.enabled && sr.sprite != null && sr.color.a > 0.1f;
+        }
+
+        private static float ComputeOpaquePixelRatio(Sprite sprite, bool topHalfOnly)
+        {
+            Rect r = sprite.textureRect;
+            int x0 = Mathf.Clamp(Mathf.FloorToInt(r.x), 0, sprite.texture.width - 1);
+            int y0 = Mathf.Clamp(Mathf.FloorToInt(r.y), 0, sprite.texture.height - 1);
+            int w = Mathf.Clamp(Mathf.FloorToInt(r.width), 1, sprite.texture.width - x0);
+            int h = Mathf.Clamp(Mathf.FloorToInt(r.height), 1, sprite.texture.height - y0);
+            int yStart = topHalfOnly ? y0 + h / 2 : y0;
+            Color32[] pixels = sprite.texture.GetPixels32();
+            int total = 0;
+            int opaque = 0;
+            int stepX = Mathf.Max(1, w / 32);
+            int stepY = Mathf.Max(1, h / 32);
+            for (int y = yStart; y < y0 + h; y += stepY)
+            {
+                for (int x = x0; x < x0 + w; x += stepX)
+                {
+                    total++;
+                    if (pixels[y * sprite.texture.width + x].a > 20) opaque++;
+                }
+            }
+            return total > 0 ? (float)opaque / total : 0f;
         }
 
         private static string GetHierarchyPath(Transform t)
