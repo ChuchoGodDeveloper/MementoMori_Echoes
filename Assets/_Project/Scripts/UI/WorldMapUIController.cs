@@ -46,6 +46,14 @@ namespace MementoMori.UI
 
         public event Action<WorldMapUIController> OnMapRefreshed;
 
+        public void BindRuntimeViews(GameObject root, Text discoveryPct)
+        {
+            if (root != null) panelRoot = root;
+            if (discoveryPct != null) discoveryPercentageText = discoveryPct;
+            if (panelRoot != null) panelRoot.SetActive(IsOpen);
+            Refresh();
+        }
+
         private void Awake()
         {
             if (registry == null) registry = WorldMapRegistry.CreateDefault();

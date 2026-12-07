@@ -51,6 +51,16 @@ namespace MementoMori.UI
 
         public event Action<LanternEchoMenuController> OnMenuRefreshed;
 
+        public void BindRuntimeViews(GameObject root, Text slotsHeader, Text modifiersSummary, Text statusMessage)
+        {
+            if (root != null) panelRoot = root;
+            if (slotsHeader != null) slotsHeaderText = slotsHeader;
+            if (modifiersSummary != null) modifiersSummaryText = modifiersSummary;
+            if (statusMessage != null) statusMessageText = statusMessage;
+            if (panelRoot != null) panelRoot.SetActive(IsOpen);
+            Refresh();
+        }
+
         private void OnDestroy()
         {
             UnbindLantern();

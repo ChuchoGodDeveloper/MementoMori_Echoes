@@ -127,7 +127,8 @@ namespace MementoMori.Enemies
                 }
             }
 
-            VFXManager.Instance?.SpawnHitSparks(transform.position);
+            VFXManager.Instance?.SpawnShadowExplosion(transform.position, explosionRadius);
+            AudioManager.Instance?.PlayExplosion();
             CameraFollow2D.Instance?.TriggerShake(0.1f, 0.16f);
             OnExploded?.Invoke(this, transform.position);
 

@@ -30,6 +30,16 @@ namespace MementoMori.UI
         public event Action OnContinueExploringRequested;
         public event Action OnReturnToMainMenuRequested;
 
+        public void BindRuntimeViews(GameObject root, Text title, Text epilogue, Text statsSummary)
+        {
+            if (root != null) panelRoot = root;
+            if (title != null) titleText = title;
+            if (epilogue != null) epilogueText = epilogue;
+            if (statsSummary != null) statsSummaryText = statsSummary;
+            if (panelRoot != null) panelRoot.SetActive(IsOpen);
+            RefreshViews();
+        }
+
         public bool ShowEnding(ProgressionState state, WorldMapRegistry registry = null)
         {
             ProgressionState targetState = state ?? (GameSaveManager.Instance != null ? GameSaveManager.Instance.State : null);

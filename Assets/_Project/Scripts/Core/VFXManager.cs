@@ -129,6 +129,40 @@ namespace MementoMori.Core
             SpawnBurst(pos, new Color(0.7f, 0.75f, 0.85f, 0.55f), 8, 0.3f, 2.0f, 0.18f, Vector2.up);
         }
 
+        public void SpawnHealChannelAura(Vector3 pos)
+        {
+            SpawnBurst(pos, new Color(0.38f, 0.62f, 1f, 0.85f), 14, 0.45f, 2.6f, 0.22f, Vector2.up);
+        }
+
+        public void SpawnHealCompleteFlash(Vector3 pos)
+        {
+            SpawnBurst(pos, new Color(0.55f, 0.92f, 1f, 1f), 22, 0.40f, 5.2f, 0.28f, Vector2.up);
+        }
+
+        public void SpawnHealInterruptScatter(Vector3 pos)
+        {
+            SpawnBurst(pos, new Color(0.85f, 0.35f, 0.45f, 0.9f), 12, 0.25f, 4.8f, 0.18f, Vector2.zero);
+        }
+
+        public void SpawnPostureBreakSparks(Vector3 pos)
+        {
+            SpawnBurst(pos, new Color(1f, 0.82f, 0.28f, 1f), 24, 0.36f, 7.5f, 0.24f, Vector2.up);
+            SpawnBurst(pos, new Color(0.66f, 0.33f, 0.97f, 0.95f), 14, 0.30f, 5.5f, 0.22f, Vector2.zero);
+        }
+
+        public void SpawnMemoryRendWave(Vector3 pos, Vector2 direction)
+        {
+            Vector2 dir = direction.sqrMagnitude > 0.001f ? direction.normalized : Vector2.right;
+            SpawnBurst(pos, new Color(0.66f, 0.33f, 0.97f, 1f), 20, 0.32f, 8.5f, 0.30f, dir);
+            SpawnBurst(pos, new Color(0.23f, 0.51f, 0.96f, 0.9f), 14, 0.28f, 6.5f, 0.24f, dir);
+        }
+
+        public void SpawnShadowExplosion(Vector3 pos, float radius = 2.5f)
+        {
+            int count = Mathf.Clamp(Mathf.RoundToInt(radius * 10f), 14, 36);
+            SpawnBurst(pos, new Color(0.75f, 0.22f, 0.92f, 0.95f), count, 0.38f, radius * 3.0f, 0.28f, Vector2.zero);
+        }
+
         private void SpawnBurst(Vector3 pos, Color color, int count, float lifetime, float speed, float size, Vector2 dir)
         {
             if (!Application.isPlaying) return;
