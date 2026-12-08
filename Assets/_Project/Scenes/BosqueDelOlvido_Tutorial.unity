@@ -458,7 +458,7 @@ Transform:
   m_GameObject: {fileID: 63623079}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.5, z: 18}
+  m_LocalPosition: {x: 0, y: 11, z: 18}
   m_LocalScale: {x: 1.6, y: 1.6, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -478,7 +478,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MementoMori.Runtime::MementoMori.Environment.ParallaxBackground
   parallaxFactorX: 0.88
   parallaxFactorY: 0.35
-  baseOffset: {x: 0, y: 1.5, z: 18}
+  baseOffset: {x: 0, y: 11, z: 18}
 --- !u!212 &63623082
 SpriteRenderer:
   serializedVersion: 3
@@ -5135,8 +5135,8 @@ BoxCollider2D:
   m_Offset: {x: 0, y: 0}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 1, y: 1}
+    pivot: {x: 0.5, y: 0.0078125}
+    oldSize: {x: 1.9225296, y: 1.9225296}
     newSize: {x: 1, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
@@ -8919,7 +8919,7 @@ Transform:
   m_GameObject: {fileID: 1093347993}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.5, z: 16.5}
+  m_LocalPosition: {x: 0, y: 13.7, z: 16.5}
   m_LocalScale: {x: 1.6, y: 1.6, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8939,7 +8939,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MementoMori.Runtime::MementoMori.Environment.ParallaxBackground
   parallaxFactorX: 0.74
   parallaxFactorY: 0.29999998
-  baseOffset: {x: 0, y: 1.5, z: 16.5}
+  baseOffset: {x: 0, y: 13.7, z: 16.5}
 --- !u!212 &1093347996
 SpriteRenderer:
   serializedVersion: 3
@@ -8987,7 +8987,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -42
+  m_SortingOrder: -51
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: ebbb138d529ba8048a9f55ae4a367b31, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -14746,7 +14746,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1692937860
 Transform:
   m_ObjectHideFlags: 0
@@ -18336,7 +18336,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2121899823
 Transform:
   m_ObjectHideFlags: 0
