@@ -102,6 +102,10 @@ namespace MementoMori.UI
         public void OpenSettings()
         {
             IsOpen = true;
+            if (Application.isPlaying && Core.GameManager.Instance != null && !Core.GameManager.Instance.IsPaused)
+            {
+                Core.GameManager.Instance.SetPaused(true);
+            }
             RefreshViews();
         }
 
@@ -109,6 +113,10 @@ namespace MementoMori.UI
         {
             IsListeningForRebind = false;
             IsOpen = false;
+            if (Application.isPlaying && Core.GameManager.Instance != null && Core.GameManager.Instance.IsPaused)
+            {
+                Core.GameManager.Instance.SetPaused(false);
+            }
             RefreshViews();
         }
 

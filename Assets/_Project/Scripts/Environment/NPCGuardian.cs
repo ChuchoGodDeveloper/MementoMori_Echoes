@@ -128,7 +128,7 @@ namespace MementoMori.Environment
             }
             else
             {
-                // Caja de diálogo gótica en la parte inferior de la pantalla
+                // Caja de diálogo gótica en la parte inferior de la pantalla (muestra la historia completa de 4 líneas con [F])
                 float boxWidth = Mathf.Min(700f, Screen.width - 40f);
                 float boxHeight = 135f;
                 Rect boxRect = new Rect((Screen.width - boxWidth) / 2, Screen.height - boxHeight - 25f, boxWidth, boxHeight);

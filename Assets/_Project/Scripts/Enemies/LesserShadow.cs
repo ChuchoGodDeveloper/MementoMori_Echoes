@@ -71,12 +71,12 @@ namespace MementoMori.Enemies
             facingDirection = direction;
             rb.linearVelocity = new Vector2(direction * patrolSpeed * speedMult, rb.linearVelocity.y);
 
-            if (leftLimit != null && transform.position.x <= leftLimit.position.x)
+            if (leftLimit != null && transform.position.x <= leftLimit.position.x && !isMovingRight)
             {
                 isMovingRight = true;
                 Flip();
             }
-            else if (rightLimit != null && transform.position.x >= rightLimit.position.x)
+            else if (rightLimit != null && transform.position.x >= rightLimit.position.x && isMovingRight)
             {
                 isMovingRight = false;
                 Flip();
@@ -150,7 +150,10 @@ namespace MementoMori.Enemies
 
         private void Flip()
         {
-            transform.Rotate(0f, 180f, 0f);
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.flipX = !isMovingRight;
+            }
         }
 
         private void OnDrawGizmosSelected()

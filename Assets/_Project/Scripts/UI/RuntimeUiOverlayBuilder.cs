@@ -251,9 +251,20 @@ namespace MementoMori.UI
 
             if (dialogueController != null && dialogueController.IsOpen)
             {
-                if (Input.GetKeyDown(KeyCode.Alpha1)) dialogueController.ChooseOption(0);
-                else if (Input.GetKeyDown(KeyCode.Alpha2)) dialogueController.ChooseOption(1);
-                else if (Input.GetKeyDown(KeyCode.Alpha3)) dialogueController.ChooseOption(2);
+                // Si NPCGuardian está mostrando su historia de 4 líneas con [F], ocultar el panel UGUI para no encimar dos cajas
+                MementoMori.Environment.NPCGuardian guardian = FindAnyObjectByType<MementoMori.Environment.NPCGuardian>();
+                bool guardianStoryActive = guardian != null && guardian.IsTalking;
+                if (DialoguePanelRoot != null && DialoguePanelRoot.activeSelf == guardianStoryActive)
+                {
+                    DialoguePanelRoot.SetActive(!guardianStoryActive);
+                }
+
+                if (!guardianStoryActive)
+                {
+                    if (Input.GetKeyDown(KeyCode.Alpha1)) dialogueController.ChooseOption(0);
+                    else if (Input.GetKeyDown(KeyCode.Alpha2)) dialogueController.ChooseOption(1);
+                    else if (Input.GetKeyDown(KeyCode.Alpha3)) dialogueController.ChooseOption(2);
+                }
             }
 
             if (IsCompactHudMode && HudPanelRoot != null)
@@ -289,7 +300,7 @@ namespace MementoMori.UI
         {
             float screenH = Mathf.Max(360f, Screen.height);
             float scale = Mathf.Clamp(1080f / screenH, 0.5f, 3f);
-            return -Mathf.Max(154f, 154f * scale);
+            return -Mathf.Max(168f, 174f * scale);
         }
 
         private void HandleLockedAbilityAttempted(AbilityId ability, string msg)
@@ -420,11 +431,12 @@ namespace MementoMori.UI
 
         private void BuildDialogueOverlay(RectTransform parent)
         {
-            DialoguePanelRoot = CreatePanel(parent, "Dialogue_Panel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(880f, 230f), PanelBgColor, PurpleAccent);
+            DialoguePanelRoot = CreatePanel(parent, "Dialogue_Panel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(880f, 232f), PanelBgColor, PurpleAccent);
             RectTransform rect = DialoguePanelRoot.GetComponent<RectTransform>();
 
-            Text speakerText = CreateText(rect, "SpeakerText", "El Guardián", new Vector2(24f, -14f), new Vector2(832f, 28f), 18, TextAnchor.MiddleLeft);
-            Text lineText = CreateText(rect, "LineText", "", new Vector2(24f, -48f), new Vector2(832f, 108f), 16, TextAnchor.UpperLeft);
+            Text speakerText = CreateText(rect, "SpeakerText", "El Guardián", new Vector2(24f, -14f), new Vector2(832f, 30f), 20, TextAnchor.MiddleLeft);
+            speakerText.color = GoldAccent;
+            Text lineText = CreateText(rect, "LineText", "", new Vector2(24f, -50f), new Vector2(832f, 108f), 17, TextAnchor.UpperLeft);
 
             CreateButton(rect, "Btn_Choice1", "[1] Opción 1", new Vector2(24f, -172f), new Vector2(260f, 38f), BlueAccent, () => dialogueController?.ChooseOption(0));
             CreateButton(rect, "Btn_Choice2", "[2] Opción 2", new Vector2(308f, -172f), new Vector2(260f, 38f), PurpleAccent, () => dialogueController?.ChooseOption(1));
