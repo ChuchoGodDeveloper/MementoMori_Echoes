@@ -60,6 +60,10 @@ namespace MementoMori.EditorTools
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
             importer.isReadable = assetPath.Contains("/Tiles_Platforms/");
+            if (Path.GetFileNameWithoutExtension(assetPath).Equals("StoneWall_Dark", StringComparison.OrdinalIgnoreCase))
+            {
+                importer.wrapMode = TextureWrapMode.Repeat;
+            }
 
             MeasureOpaqueBounds(assetPath, out int texWidth, out int texHeight, out int visibleHeight, out int bottomPadding);
             int effectiveVisH = visibleHeight > 4 ? visibleHeight : texHeight;
@@ -236,6 +240,10 @@ namespace MementoMori.EditorTools
 
             if (assetPath.Contains("/Tiles_Platforms/"))
             {
+                if (fileName.Equals("StoneWall_Dark", StringComparison.OrdinalIgnoreCase))
+                {
+                    return 100f;
+                }
                 if (fileName.StartsWith("FloatingMossPlatform", StringComparison.OrdinalIgnoreCase))
                 {
                     return texHeight / 0.50f;

@@ -470,11 +470,17 @@ namespace MementoMori.EditorTools
             Sprite groundTile = LoadArtSprite(useVariantGround ? "Tiles_Platforms/ForestGroundTile_02.png" : "Tiles_Platforms/ForestGroundTile_01.png");
             Sprite platTile = LoadArtSprite(useVariantGround ? "Tiles_Platforms/FloatingMossPlatform_02.png" : "Tiles_Platforms/FloatingMossPlatform_01.png");
             Sprite obsidianWallSprite = GetOrCreateObsidianStoneSprite();
+            Sprite stoneWallDark = LoadArtSprite("Tiles_Platforms/StoneWall_Dark.png");
+            int wallGroundLayer = LayerMask.NameToLayer("Ground");
             foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
             {
                 if (sr == null || sr.sprite == null) continue;
                 string sName = sr.sprite.name;
-                if (sName == "platform_tile" || sName == "cavern_tile" ||
+                bool isLeftBoundaryWall = sr.gameObject.name.Equals("Wall_Left", System.StringComparison.OrdinalIgnoreCase)
+                    || sr.gameObject.name.Equals("Wall_Cavern_Left", System.StringComparison.OrdinalIgnoreCase)
+                    || sr.gameObject.name.Equals("Wall_Tower_Left", System.StringComparison.OrdinalIgnoreCase);
+
+                if (isLeftBoundaryWall || sName == "platform_tile" || sName == "cavern_tile" ||
                     sName.StartsWith("ForestGroundTile") || sName.StartsWith("FloatingMossPlatform"))
                 {
                     bool isVerticalWall = sr.gameObject.name.IndexOf("Wall", System.StringComparison.OrdinalIgnoreCase) >= 0
@@ -482,7 +488,28 @@ namespace MementoMori.EditorTools
                     sr.sortingLayerName = "Default";
                     sr.sortingOrder = 0;
 
-                    if (isVerticalWall)
+                    if (isLeftBoundaryWall && stoneWallDark != null)
+                    {
+                        float currentWidth = sr.drawMode == SpriteDrawMode.Tiled ? sr.size.x : sr.bounds.size.x;
+                        float innerRightX = sr.transform.position.x + currentWidth * 0.5f;
+                        const float expandedWidth = 10.0f;
+
+                        sr.sprite = stoneWallDark;
+                        sr.drawMode = SpriteDrawMode.Tiled;
+                        sr.tileMode = SpriteTileMode.Continuous;
+                        sr.color = Color.white;
+                        sr.size = new Vector2(expandedWidth, sr.size.y);
+                        sr.transform.position = new Vector3(innerRightX - expandedWidth * 0.5f, sr.transform.position.y, sr.transform.position.z);
+
+                        if (wallGroundLayer >= 0) sr.gameObject.layer = wallGroundLayer;
+                        if (sr.TryGetComponent<BoxCollider2D>(out var wallCol))
+                        {
+                            wallCol.isTrigger = false;
+                            wallCol.offset = Vector2.zero;
+                            wallCol.size = sr.size;
+                        }
+                    }
+                    else if (isVerticalWall)
                     {
                         if (obsidianWallSprite != null)
                         {
