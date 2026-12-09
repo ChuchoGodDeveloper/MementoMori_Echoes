@@ -66,7 +66,11 @@ namespace MementoMori.UI
 
             if (!showVictoryModal && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)))
             {
-                GameManager.Instance?.TogglePause();
+                RuntimeUiOverlayBuilder overlay = FindAnyObjectByType<RuntimeUiOverlayBuilder>();
+                if (overlay == null || !overlay.IsBuilt)
+                {
+                    GameManager.Instance?.TogglePause();
+                }
             }
         }
 
@@ -169,14 +173,20 @@ namespace MementoMori.UI
             {
                 DrawVictoryModal();
             }
-            // Menú de Pausa
+            // Menú de Pausa (solo si no está activo el panel UGUI de RuntimeUiOverlayBuilder)
             else if (GameManager.Instance != null && GameManager.Instance.IsPaused)
             {
-                DrawPauseModal();
+                RuntimeUiOverlayBuilder overlay = FindAnyObjectByType<RuntimeUiOverlayBuilder>();
+                if (overlay == null || !overlay.IsBuilt || overlay.PausePanelRoot == null)
+                {
+                    DrawPauseModal();
+                }
             }
 
-            // Barra discreta de controles en la parte inferior
-            if (showControlsHint && !showVictoryModal)
+            // Barra discreta de controles en la parte inferior (ocultar durante diálogos o menús para no encimarse)
+            DialogueUIController dlg = FindAnyObjectByType<DialogueUIController>();
+            bool dialogueOpen = dlg != null && dlg.IsOpen;
+            if (showControlsHint && !showVictoryModal && !dialogueOpen && (GameManager.Instance == null || !GameManager.Instance.IsPaused))
             {
                 GUIStyle hintStyle = new GUIStyle(GUI.skin.box)
                 {

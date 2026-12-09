@@ -114,6 +114,19 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
@@ -133,8 +146,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a4c73ca6a281c4c50800000000000000
-      internalID: 6650717320178269258
+      spriteID: 
+      internalID: 0
       vertices: []
       indices: 
       edges: []
@@ -155,8 +168,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 0fc3cf5a6f8704e70800000000000000
-      internalID: 9097404248030461168
+      spriteID: 
+      internalID: 0
       vertices: []
       indices: 
       edges: []
@@ -177,8 +190,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 8845a91f39c0fd020800000000000000
-      internalID: 2368625758573319304
+      spriteID: 
+      internalID: 0
       vertices: []
       indices: 
       edges: []
@@ -199,8 +212,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: eea566c1f9a48d850800000000000000
-      internalID: 6401948917543885550
+      spriteID: 
+      internalID: 0
       vertices: []
       indices: 
       edges: []
@@ -221,8 +234,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 5bed5c3cd31d1ea40800000000000000
-      internalID: 5395823891774299829
+      spriteID: 
+      internalID: 0
       vertices: []
       indices: 
       edges: []
@@ -243,8 +256,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: efac8ccc816bf76b0800000000000000
-      internalID: -5296314419133232386
+      spriteID: 
+      internalID: 0
       vertices: []
       indices: 
       edges: []

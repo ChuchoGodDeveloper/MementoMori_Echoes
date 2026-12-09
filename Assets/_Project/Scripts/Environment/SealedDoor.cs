@@ -78,6 +78,11 @@ namespace MementoMori.Environment
             }
             else
             {
+                if (openPos == closedPos)
+                {
+                    closedPos = transform.position;
+                    openPos = closedPos + Vector3.up * openHeight;
+                }
                 transform.position = openPos;
             }
         }
